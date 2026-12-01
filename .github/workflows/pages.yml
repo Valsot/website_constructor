@@ -39,16 +39,21 @@ jobs:
           BASE: /${{ github.event.repository.name }}/
         run: |
           VARIANTS="Фиолетовая=${BASE};Изумрудная=${BASE}emerald/;Компактная=${BASE}compact/;Админка=${BASE}admin-demo/"
+          ROOT="$PWD"
+          # Запуск из папки проекта: там wwwroot со стилями, скриптами и картинками.
           export_layout() {
-            ConnectionStrings__Site="Host=localhost;Database=site_$1;Username=postgres;Password=postgres" \
-            Site__InitialLayout="$2" \
-              dotnet src/SiteConstructor.Web/bin/Release/net10.0/SiteConstructor.Web.dll export \
-              --out "$3" --base-path "$4" --variants "$VARIANTS"
+            (cd src/SiteConstructor.Web && \
+             ConnectionStrings__Site="Host=localhost;Database=site_$1;Username=postgres;Password=postgres" \
+             Site__InitialLayout="$2" \
+               dotnet bin/Release/net10.0/SiteConstructor.Web.dll export \
+               --out "$ROOT/$3" --base-path "$4" --variants "$VARIANTS")
           }
           export_layout main forward out "$BASE"
           export_layout emerald forward-emerald out/emerald "${BASE}emerald/"
           export_layout compact compact out/compact "${BASE}compact/"
           mkdir -p out/admin-demo && cp -r docs/preview/* out/admin-demo/
+          # Стили, скрипты и картинки на месте.
+          for f in css/site.css js/site.js img/demo/hero.svg emerald/css/site.css compact/css/site.css; do test -s "out/$f" || { echo "нет out/$f"; exit 1; }; done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

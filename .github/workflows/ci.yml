@@ -31,4 +31,7 @@ jobs:
           dotnet tool install -g dotnet-ef --version 10.0.15
           dotnet ef migrations has-pending-model-changes --project src/SiteConstructor.Web --no-build --configuration Release
       - name: База с нуля и статическая копия
-        run: dotnet src/SiteConstructor.Web/bin/Release/net10.0/SiteConstructor.Web.dll export --out out
+        working-directory: src/SiteConstructor.Web
+        run: |
+          dotnet bin/Release/net10.0/SiteConstructor.Web.dll export --out "$GITHUB_WORKSPACE/out"
+          test -s "$GITHUB_WORKSPACE/out/css/site.css"
