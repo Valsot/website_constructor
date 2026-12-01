@@ -39,7 +39,7 @@ jobs:
         env:
           BASE: /${{ github.event.repository.name }}/
         run: |
-          VARIANTS="Фиолетовая=${BASE};Изумрудная=${BASE}emerald/;Компактная=${BASE}compact/;Попробовать админку=${BASE}demo/"
+          VARIANTS="Фиолетовая=${BASE};Изумрудная=${BASE}emerald/;Компактная=${BASE}compact/;Демо-админка=${BASE}demo/"
           ROOT="$PWD"
           # Запуск из папки проекта: там wwwroot со стилями, скриптами и картинками.
           export_layout() {
