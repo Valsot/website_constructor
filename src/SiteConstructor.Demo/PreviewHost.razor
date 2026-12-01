@@ -1,0 +1,65 @@
+@* Предпросмотр страницы внутри конструктора (iframe ?mode=preview&pg=/адрес). Перерисовывается, когда админка сохраняет правки. *@
+@inject DemoState State
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@implements IDisposable
+
+@if (pg is not null)
+{
+    <SiteShell @key="version" Title="@pg.Title" Description="@pg.Description" Options="pg.Options" NoIndex="true">
+        @foreach (var b in pg.Blocks)
+        {
+            <BlockHost Block="b" Preview="true" />
+        }
+    </SiteShell>
+}
+else
+{
+    <p style="padding:40px;font-family:sans-serif">Страница не найдена.</p>
+}
+
+@code {
+    private RenderPage? pg;
+    private string path = "/";
+    private int version;
+    private DotNetObjectReference<PreviewHost>? self;
+
+    protected override void OnInitialized()
+    {
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
+        path = query["page"] ?? "/";
+        Build();
+        State.Changed += OnChanged;
+    }
+
+    private void Build()
+    {
+        var p = State.Page(path);
+        pg = p is null ? null : RenderPage.FromPackage(p);
+        version++;
+    }
+
+    private void OnChanged() { Build(); StateHasChanged(); }
+
+    [JSInvokable]
+    public Task Reload() => State.LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("scDemo.onStorage", self);
+            await JS.InvokeVoidAsync("scDemo.previewSetup");
+            var sel = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query)["sel"];
+            if (int.TryParse(sel, out var id)) await JS.InvokeVoidAsync("scDemo.highlight", id);
+        }
+        await JS.InvokeVoidAsync("scDemo.afterRender", true);
+    }
+
+    public void Dispose()
+    {
+        State.Changed -= OnChanged;
+        self?.Dispose();
+    }
+}

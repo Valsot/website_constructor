@@ -1,0 +1,31 @@
+@inject IJSRuntime JS
+@inject DemoState State
+
+@if (!loaded)
+{
+    <div class="boot"><i></i><span>Загружаю…</span></div>
+}
+else if (mode == "preview")
+{
+    <PreviewHost />
+}
+else if (mode == "site")
+{
+    <SiteHost />
+}
+else
+{
+    <DemoAdmin />
+}
+
+@code {
+    private string mode = "admin";
+    private bool loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        mode = await JS.InvokeAsync<string>("scDemo.mode");
+        await State.LoadAsync();
+        loaded = true;
+    }
+}

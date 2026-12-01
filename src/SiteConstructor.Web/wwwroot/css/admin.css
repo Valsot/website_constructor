@@ -210,3 +210,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--a-muted); te
 }
 .oe, .field-row, .oe-group, .oe-group-body, .list-ed, .list-item, .list-body, .nested { min-width: 0; }
 .form-pane { overflow-x: hidden; }
+/* Демо-админка в браузере */
+.demo-note { background: #fff8e6; border: 1px solid #f3dfa6; color: #6b4d00; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: .88rem; }
+.demo-note button.link { color: #6b4d00; margin-left: 6px; }
+span.adm-brand { cursor: default; }

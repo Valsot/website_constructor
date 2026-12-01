@@ -1,7 +1,13 @@
 # Архитектура
 
 ## 1. Состав
-Один проект `src/SiteConstructor.Web` (ASP.NET Core, .NET 10):
+- `src/SiteConstructor.Ui` — Razor-библиотека без зависимостей от сервера: `Blocks/`, модели и вёрстки (`Site/` — разметка,
+  тема, значки, `LayoutPackage`, встроенные вёрстки), компоненты блоков и сайта, формы редактора (`ObjectEditor` и др.).
+  Данные и картинки компоненты берут через интерфейсы `ISiteData` и `IMediaCatalog` (`Site/Contracts.cs`).
+- `src/SiteConstructor.Web` — сервер (ASP.NET Core, .NET 10): БД, админка, установка. Реализует интерфейсы через `SiteStore` и `ServerMediaCatalog`.
+- `src/SiteConstructor.Demo` — Blazor WebAssembly для GitHub Pages (§7).
+
+Папки сервера (`src/SiteConstructor.Web`) и библиотеки:
 
 | Папка | Что внутри |
 |---|---|
@@ -47,4 +53,11 @@
 - `deploy/windows` — install/update/uninstall (PowerShell), служба Windows, PostgreSQL через winget.
 - `deploy/linux` — install/update/uninstall (bash), systemd, PostgreSQL из apt.
 - `deploy/build-package.sh` — автономные сборки win-x64 и linux-x64; workflow «Релиз» по тегу `v*`.
-- Workflow «Предпросмотр на GitHub Pages» — команда `export` по трём встроенным вёрсткам + скриншоты админки.
+- Workflow «Предпросмотр на GitHub Pages» — команда `export` по трём встроенным вёрсткам, демо-админка (`/demo/`) и скриншоты админки.
+
+## 7. Демо-админка в браузере (`SiteConstructor.Demo`)
+- Весь демо-сайт — один `LayoutPackage` в `localStorage` (`DemoState`). Без сервера, без входа; «Сбросить демо» возвращает исходную вёрстку.
+- Одна страница `index.html` в трёх режимах: админка; `?mode=preview&page=/…` — предпросмотр в iframe конструктора
+  (перерисовывается по событию `storage`, клик по блоку → `postMessage` в админку); `?mode=site&path=/…` — демо-сайт.
+- Блоки, вёрстки, формы — те же компоненты из `SiteConstructor.Ui`; стили, `site.js` и картинки подключаются из `SiteConstructor.Web/wwwroot` (ссылки в csproj).
+- Нет черновиков/публикации, истории версий, заявок и учётных записей — это есть только в установленной версии.

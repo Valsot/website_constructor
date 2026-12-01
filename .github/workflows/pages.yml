@@ -1,7 +1,8 @@
 name: Предпросмотр на GitHub Pages
 
 # Статическая копия сайта из встроенных вёрсток: главная — «Форвард — фиолетовая», /emerald/ и /compact/ — другие вёрстки,
-# /admin-demo/ — скриншоты админки. Собирается настоящим сайтом на временном PostgreSQL (команда export).
+# /demo/ — админка, которая работает прямо в браузере (Blazor WebAssembly, данные в localStorage),
+# /admin-demo/ — скриншоты настоящей админки. Собирается настоящим сайтом на временном PostgreSQL (команда export).
 on:
   push:
     branches: [main, "ccr-*"]
@@ -38,7 +39,7 @@ jobs:
         env:
           BASE: /${{ github.event.repository.name }}/
         run: |
-          VARIANTS="Фиолетовая=${BASE};Изумрудная=${BASE}emerald/;Компактная=${BASE}compact/;Админка=${BASE}admin-demo/"
+          VARIANTS="Фиолетовая=${BASE};Изумрудная=${BASE}emerald/;Компактная=${BASE}compact/;Попробовать админку=${BASE}demo/"
           ROOT="$PWD"
           # Запуск из папки проекта: там wwwroot со стилями, скриптами и картинками.
           export_layout() {
@@ -52,6 +53,15 @@ jobs:
           export_layout emerald forward-emerald out/emerald "${BASE}emerald/"
           export_layout compact compact out/compact "${BASE}compact/"
           mkdir -p out/admin-demo && cp -r docs/preview/* out/admin-demo/
+      - name: Демо-админка в браузере
+        env:
+          BASE: /${{ github.event.repository.name }}/
+        run: |
+          dotnet publish src/SiteConstructor.Demo -c Release -o demo-pub --nologo
+          cp -r demo-pub/wwwroot out/demo
+          sed -i "s#<base href=\"/\" />#<base href=\"${BASE}demo/\" />#" out/demo/index.html
+          grep -q "base href=\"${BASE}demo/\"" out/demo/index.html
+          for f in demo/css/site.css demo/css/admin.css demo/js/demo.js demo/img/demo/hero.svg; do test -s "out/$f" || { echo "нет out/$f"; exit 1; }; done
           # Стили, скрипты и картинки на месте.
           for f in css/site.css js/site.js img/demo/hero.svg emerald/css/site.css compact/css/site.css; do test -s "out/$f" || { echo "нет out/$f"; exit 1; }; done
       - uses: actions/upload-pages-artifact@v3

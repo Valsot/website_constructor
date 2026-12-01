@@ -1,0 +1,717 @@
+@* Демо-админка: те же разделы и формы, что у настоящей, но всё хранится в браузере посетителя. *@
+@inject DemoState State
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>Демо-админка конструктора сайта</PageTitle>
+
+<div class="adm">
+    <aside class="adm-side">
+        <span class="adm-brand">Конструктор<span>сайта · демо</span></span>
+        <nav>
+            <a class="@On("pages")" href="" @onclick="() => Go(Section.Pages)" @onclick:preventDefault>Страницы</a>
+            <a class="@On("articles")" href="" @onclick="() => Go(Section.Articles)" @onclick:preventDefault>Статьи</a>
+            <a class="@On("leads")" href="" @onclick="() => Go(Section.Leads)" @onclick:preventDefault>Заявки</a>
+            <a class="@On("media")" href="" @onclick="() => Go(Section.Media)" @onclick:preventDefault>Медиатека</a>
+            <span class="adm-sep">Сайт</span>
+            <a class="@On("settings")" href="" @onclick="() => Go(Section.Settings)" @onclick:preventDefault>Контакты и меню</a>
+            <a class="@On("theme")" href="" @onclick="() => Go(Section.Theme)" @onclick:preventDefault>Оформление</a>
+            <a class="@On("layouts")" href="" @onclick="() => Go(Section.Layouts)" @onclick:preventDefault>Вёрстки</a>
+        </nav>
+        <div class="adm-user">
+            <a href="?mode=site&path=/" target="_blank">Открыть демо-сайт ↗</a>
+            <a href="https://github.com/Valsot/website_constructor" target="_blank">Исходный код ↗</a>
+        </div>
+    </aside>
+    <main class="adm-main">
+        <div class="demo-note">
+            <strong>Демо-версия.</strong> Всё, что вы меняете, хранится только в этом браузере и видно только вам.
+            В установленной версии содержимое хранится в базе PostgreSQL, правки видны посетителям после «Опубликовать», есть история версий и вход по паролю.
+            <button type="button" class="link" @onclick="() => confirmReset = true">Сбросить демо</button>
+        </div>
+        @if (confirmReset)
+        {
+            <p class="alert err">Вернуть демо к исходному состоянию? Все ваши правки, вёрстки и картинки в этом браузере будут удалены.
+                <button type="button" class="danger-btn" @onclick="Reset">Сбросить</button>
+                <button type="button" class="ghost" @onclick="() => confirmReset = false">Отмена</button></p>
+        }
+        @if (State.StorageError is not null)
+        {
+            <p class="alert err">Браузер не сохранил изменения: @State.StorageError</p>
+        }
+        <Alerts Message="@message" Error="@error" />
+
+        @switch (section)
+        {
+            case Section.Pages:
+                <h1>Страницы</h1>
+                <table class="tbl">
+                    <thead><tr><th>Страница</th><th>Адрес</th><th>Блоков</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var p in State.Package.Pages)
+                        {
+                            <tr>
+                                <td><a href="" @onclick="() => OpenPage(p)" @onclick:preventDefault><strong>@p.Title</strong></a></td>
+                                <td><a class="mono" href="@SiteUrl(p.Path)" target="_blank">@p.Path</a></td>
+                                <td>@p.Blocks.Count</td>
+                                <td class="row-actions"><button type="button" class="btn-sm" @onclick="() => OpenPage(p)">Править</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <h2>Новая страница</h2>
+                <div class="form-grid">
+                    <label>Заголовок <input @bind="newTitle" @bind:event="oninput" @bind:after="SuggestPath" placeholder="Например, Налоговый аудит" /></label>
+                    <label>Адрес <input class="mono" @bind="newPath" /></label>
+                    <label>
+                        Основа
+                        <select @bind="copyFrom">
+                            <option value="">Пустая (только заголовок)</option>
+                            @foreach (var p in State.Package.Pages)
+                            {
+                                <option value="@p.Path">Копия «@p.Title»</option>
+                            }
+                        </select>
+                    </label>
+                </div>
+                <button type="button" class="btn-primary" @onclick="CreatePage">Создать страницу</button>
+                break;
+
+            case Section.PageEdit when pg is not null:
+                <div class="editor-top">
+                    <div>
+                        <a href="" class="back" @onclick="() => Go(Section.Pages)" @onclick:preventDefault>← Страницы</a>
+                        <h1>@pg.Title <a class="mono small" href="@SiteUrl(pg.Path)" target="_blank">@pg.Path ↗</a></h1>
+                    </div>
+                    <div class="editor-status"><span class="save-state">@saveState</span></div>
+                </div>
+                <div class="tabs">
+                    <button type="button" class="@(tab == 0 ? "on" : null)" @onclick="() => tab = 0">Блоки</button>
+                    <button type="button" class="@(tab == 1 ? "on" : null)" @onclick="() => tab = 1">Свойства страницы</button>
+                </div>
+                @if (tab == 0)
+                {
+                    <div class="constructor">
+                        <div class="blocks-pane">
+                            <ol class="block-list">
+                                @for (var i = 0; i < pg.Blocks.Count; i++)
+                                {
+                                    var index = i;
+                                    var b = pg.Blocks[index];
+                                    var bt = BlockTypes.Find(b.Type);
+                                    <li class="block-item @(index == selected ? "on" : null) @(b.IsVisible ? null : "hidden-block")" @key="b">
+                                        <button type="button" class="block-pick" @onclick="() => Select(index)">
+                                            <span class="block-icon">@Icons.Svg(bt?.Icon ?? "layers", 16)</span>
+                                            <span class="block-text"><strong>@(bt?.Title ?? b.Type)</strong><small>@Caption(b)</small></span>
+                                            @if (!b.IsVisible) { <span class="tag gray">скрыт</span> }
+                                        </button>
+                                        <span class="block-tools">
+                                            <button type="button" title="Выше" disabled="@(index == 0)" @onclick="() => Move(index, -1)">↑</button>
+                                            <button type="button" title="Ниже" disabled="@(index == pg.Blocks.Count - 1)" @onclick="() => Move(index, 1)">↓</button>
+                                            <button type="button" title="@(b.IsVisible ? "Скрыть" : "Показать")" @onclick="() => ToggleVisible(index)">@(b.IsVisible ? "◉" : "○")</button>
+                                            <button type="button" title="Дублировать" @onclick="() => Duplicate(index)">⧉</button>
+                                            <button type="button" title="Удалить" class="danger" @onclick="() => Delete(index)">✕</button>
+                                        </span>
+                                    </li>
+                                }
+                            </ol>
+                            <button type="button" class="btn-add wide" @onclick="() => palette = true">+ Добавить блок</button>
+                        </div>
+
+                        <div class="form-pane">
+                            @if (settings is not null && selectedType is not null && selected is int si && si < pg.Blocks.Count)
+                            {
+                                var block = pg.Blocks[si];
+                                <div class="form-head"><strong>@selectedType.Title</strong><span class="muted small">@selectedType.Description</span></div>
+                                <div class="block-common">
+                                    <label>
+                                        Фон
+                                        <select value="@block.Style" @onchange="e => { block.Style = e.Value?.ToString() ?? string.Empty; ScheduleSave(); }">
+                                            @foreach (var (key, title) in BlockTypes.Styles)
+                                            {
+                                                <option value="@key">@title</option>
+                                            }
+                                        </select>
+                                    </label>
+                                    <label>
+                                        Якорь для меню
+                                        <input class="mono" value="@block.Anchor" placeholder="services" @onchange="e => { block.Anchor = Anchors.Normalize(e.Value?.ToString()); ScheduleSave(); }" />
+                                    </label>
+                                </div>
+                                <ObjectEditor Value="settings" OnChange="ScheduleSave" @key="settings" />
+                            }
+                            else
+                            {
+                                <p class="muted">Выберите блок слева или кликните по нему в предпросмотре.</p>
+                            }
+                        </div>
+
+                        <div class="preview-pane">
+                            <div class="preview-bar">
+                                <span>Предпросмотр</span>
+                                <span class="preview-sizes">
+                                    <button type="button" class="@(previewWidth == 0 ? "on" : null)" @onclick="() => SetWidth(0)">Компьютер</button>
+                                    <button type="button" class="@(previewWidth == 390 ? "on" : null)" @onclick="() => SetWidth(390)">Телефон</button>
+                                </span>
+                                <a href="@SiteUrl(pg.Path)" target="_blank">Открыть ↗</a>
+                            </div>
+                            <div class="preview-frame-wrap">
+                                <iframe id="preview" src="@($"?mode=preview&pg={Uri.EscapeDataString(pg.Path)}&sel={selected}")" title="Предпросмотр" data-width="@previewWidth" @key="pg"></iframe>
+                            </div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="panel narrow-panel">
+                        <div class="form-grid">
+                            <label>Заголовок (вкладка браузера, поиск) <input @bind="pg.Title" @bind:after="SaveNowAsync" /></label>
+                            <label>Адрес <input class="mono" value="@pg.Path" disabled="@(pg.Path == "/")" @onchange="e => ChangePath(e.Value?.ToString())" /></label>
+                        </div>
+                        <label class="block-label">Описание для поисковиков <textarea rows="3" @bind="pg.Description" @bind:after="SaveNowAsync"></textarea></label>
+                        <h3>Шапка этой страницы</h3>
+                        <ObjectEditor Value="pageOptions!" OnChange="SaveOptions" />
+                        @if (pg.Path != "/")
+                        {
+                            <div class="actions"><button type="button" class="danger-btn" @onclick="DeletePage">Удалить страницу</button></div>
+                        }
+                    </div>
+                }
+                break;
+
+            case Section.Settings:
+                <h1>Контакты и меню</h1>
+                <p class="muted">Общие данные всех страниц: шапка, подвал, контакты в обложке и в блоке заявки.</p>
+                <div class="constructor theme-constructor">
+                    <div class="panel form-pane"><ObjectEditor Value="siteSettings!" OnChange="SaveSettings" OpenGroups="true" /></div>
+                    <PreviewPane Path="/" />
+                </div>
+                break;
+
+            case Section.Theme:
+                <h1>Оформление</h1>
+                <p class="muted">Цвета, шрифты и скругления всего сайта — справа видно сразу. Готовые сочетания — в разделе «Вёрстки».</p>
+                <div class="constructor theme-constructor">
+                    <div class="panel form-pane">
+                        <ObjectEditor Value="theme!" OnChange="SaveTheme" OpenGroups="true" />
+                        @if (Theme.Contrast("#ffffff", theme!.Primary) < 4.5)
+                        {
+                            <p class="warn">Белый текст плохо читается на кнопках основного цвета — возьмите цвет темнее.</p>
+                        }
+                        <div class="actions"><button type="button" class="ghost" @onclick="ResetTheme">Как в образце</button></div>
+                    </div>
+                    <PreviewPane Path="/" />
+                </div>
+                break;
+
+            case Section.Layouts:
+                <h1>Вёрстки</h1>
+                <p class="muted">Вёрстка — снимок всего сайта: оформление, контакты, страницы, статьи. Перед применением текущий вариант сохраняется сюда же автоматически.</p>
+                <div class="panel">
+                    <h2>Сохранить текущий сайт</h2>
+                    <div class="form-grid">
+                        <label>Название <input @bind="saveName" placeholder="Например, Осенняя акция" /></label>
+                        <label>Описание <input @bind="saveDescription" /></label>
+                    </div>
+                    <div class="actions">
+                        <button type="button" class="btn-primary" @onclick="SaveLayout">Сохранить как вёрстку</button>
+                        <button type="button" class="btn-sm ghost" @onclick="DownloadCurrent">Скачать текущий сайт файлом</button>
+                        <label class="upload-btn"><InputFile OnChange="UploadLayout" accept=".json,application/json" /><span>Загрузить вёрстку из файла…</span></label>
+                    </div>
+                    <p class="hint">Файл вёрстки из демо подходит для настоящего сайта: «Вёрстки → Загрузить вёрстку из файла».</p>
+                </div>
+                <table class="tbl">
+                    <thead><tr><th>Вёрстка</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var l in BuiltInLayouts.All)
+                        {
+                            <tr>
+                                <td><strong>@l.Name</strong> <span class="tag accent">встроенная</span><br /><span class="muted small">@l.Description</span></td>
+                                <td class="row-actions"><button type="button" class="btn-sm" @onclick="() => AskApply(l.Name, l.Build)">Применить…</button></td>
+                            </tr>
+                        }
+                        @foreach (var l in State.Layouts)
+                        {
+                            <tr>
+                                <td><strong>@l.Name</strong> @if (l.Description == "Сохранено автоматически") { <span class="tag gray">автосохранение</span> }<br /><span class="muted small">@l.Description · @SiteTime.Format(l.CreatedAt)</span></td>
+                                <td class="row-actions">
+                                    <button type="button" class="btn-sm" @onclick="() => AskApply(l.Name, () => LayoutPackage.Parse(l.Json))">Применить…</button>
+                                    <button type="button" class="btn-sm ghost" @onclick="() => Download(l.Name, l.Json)">Скачать</button>
+                                    <button type="button" class="btn-sm danger" @onclick="() => State.DeleteLayoutAsync(l)">Удалить</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                break;
+
+            case Section.Articles:
+                @if (article is null)
+                {
+                    <div class="page-head"><h1>Статьи</h1><button type="button" class="btn-primary" @onclick="NewArticle">+ Новая статья</button></div>
+                    <table class="tbl">
+                        <thead><tr><th>Заголовок</th><th>Дата</th><th>Состояние</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var a in State.Package.Articles ?? [])
+                            {
+                                <tr>
+                                    <td><strong>@a.Title</strong><br /><span class="mono small muted">/articles/@a.Slug</span></td>
+                                    <td>@SiteTime.LongDate(a.PublishedOn)</td>
+                                    <td>@if (a.IsPublished) { <span class="tag ok">на сайте</span> } else { <span class="tag gray">черновик</span> }</td>
+                                    <td class="row-actions"><button type="button" class="btn-sm" @onclick="() => article = a">Править</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <a href="" class="back" @onclick="() => article = null" @onclick:preventDefault>← Статьи</a>
+                    <div class="page-head"><h1>Статья</h1><a class="btn-sm ghost" href="@SiteUrl("/articles/" + article.Slug)" target="_blank">Посмотреть ↗</a></div>
+                    <div class="panel">
+                        <label class="block-label">Заголовок <input @bind="article.Title" @bind:after="SaveNowAsync" /></label>
+                        <div class="form-grid">
+                            <label>Адрес (после /articles/) <input class="mono" @bind="article.Slug" @bind:after="SaveNowAsync" /></label>
+                            <label>Дата <input type="date" @bind="article.PublishedOn" @bind:after="SaveNowAsync" /></label>
+                            <label>Минут чтения <input type="number" class="num" @bind="article.ReadMinutes" @bind:after="SaveNowAsync" /></label>
+                        </div>
+                        <label class="block-label">Анонс <textarea rows="3" @bind="article.Excerpt" @bind:after="SaveNowAsync"></textarea></label>
+                        <label class="block-label">Врезка <textarea rows="3" @bind="article.Lead" @bind:after="SaveNowAsync"></textarea></label>
+                        <div class="block-label">Обложка <ImageField Value="@article.CoverImage" ValueChanged="async v => { article.CoverImage = v; await SaveNowAsync(); }" /></div>
+                        <label class="block-label">Текст <textarea rows="16" class="mono" @bind="article.Body" @bind:after="SaveNowAsync"></textarea></label>
+                        <MarkupHelp />
+                        <label class="check-row"><input type="checkbox" @bind="article.IsPublished" @bind:after="SaveNowAsync" /> <span>Опубликована</span></label>
+                        <div class="actions"><button type="button" class="danger-btn" @onclick="DeleteArticle">Удалить статью</button></div>
+                    </div>
+                }
+                break;
+
+            case Section.Media:
+                <h1>Медиатека</h1>
+                <p class="muted">В демо картинки хранятся в браузере (до 600 КБ каждая). В установленной версии — в базе данных, до 8 МБ.</p>
+                <MediaUpload OnUploaded="ImageUploaded" />
+                <div class="media-grid">
+                    @foreach (var img in State.Images)
+                    {
+                        <div class="media-tile"><img src="@img.Url" alt="" /><span>@img.Name</span></div>
+                    }
+                    @foreach (var url in SiteInfo.DemoImages)
+                    {
+                        <div class="media-tile"><img src="@SiteInfo.Asset(url)" alt="" /><span>@System.IO.Path.GetFileName(url) (встроенная)</span></div>
+                    }
+                </div>
+                break;
+
+            case Section.Leads:
+                <h1>Заявки</h1>
+                <div class="panel">
+                    <p>В установленной версии здесь список заявок с формы «Заявка и контакты»: имя, телефон в формате +7…, задача, страница,
+                        с которой пришла заявка, статус (новая / в работе / закрыта / спам) и заметка. Есть защита от спама.</p>
+                    <p class="muted">В демо сервера нет, поэтому форма на демо-сайте заявки не отправляет.</p>
+                </div>
+                <table class="tbl">
+                    <thead><tr><th>Когда</th><th>Кто</th><th>Задача</th><th>Статус</th></tr></thead>
+                    <tbody>
+                        <tr class="row-new"><td class="small">01.12.2026 10:42<br /><span class="mono muted">/</span></td><td><strong>Иван (пример)</strong><br />+79000000001</td><td class="small">Нужен обязательный аудит за 2026 год</td><td><span class="tag accent">новая</span></td></tr>
+                        <tr><td class="small">30.11.2026 16:05<br /><span class="mono muted">/audit</span></td><td><strong>Мария (пример)</strong><br />+79000000002</td><td class="small">Сколько стоит налоговый аудит?</td><td><span class="tag ok">в работе</span></td></tr>
+                    </tbody>
+                </table>
+                break;
+        }
+    </main>
+</div>
+
+@if (palette && pg is not null)
+{
+    <div class="modal-back" @onclick="() => palette = false"></div>
+    <div class="modal" role="dialog" aria-label="Добавить блок">
+        <div class="modal-head"><strong>Добавить блок @(selected is not null ? "после выбранного" : "в конец")</strong><button type="button" class="ghost" @onclick="() => palette = false">✕</button></div>
+        <div class="modal-body palette">
+            @foreach (var t in BlockTypes.List)
+            {
+                <button type="button" class="palette-item" @onclick="() => Add(t)">
+                    <span class="block-icon">@Icons.Svg(t.Icon, 18)</span>
+                    <span><strong>@t.Title</strong><small>@t.Description</small></span>
+                </button>
+            }
+        </div>
+    </div>
+}
+
+@if (applyName is not null)
+{
+    <div class="modal-back" @onclick="() => applyName = null"></div>
+    <div class="modal small-modal" role="dialog">
+        <div class="modal-head"><strong>Применить «@applyName»</strong><button type="button" class="ghost" @onclick="() => applyName = null">✕</button></div>
+        <div class="modal-body">
+            <label class="radio"><input type="radio" name="mode" checked="@(applyMode == DemoApplyMode.ThemeOnly)" @onchange="() => applyMode = DemoApplyMode.ThemeOnly" />
+                <span><strong>Только оформление</strong> — цвета, шрифты, скругления.</span></label>
+            <label class="radio"><input type="radio" name="mode" checked="@(applyMode == DemoApplyMode.ThemeAndPages)" @onchange="() => applyMode = DemoApplyMode.ThemeAndPages" />
+                <span><strong>Оформление и страницы</strong> — контакты, меню и статьи останутся ваши.</span></label>
+            <label class="radio"><input type="radio" name="mode" checked="@(applyMode == DemoApplyMode.Everything)" @onchange="() => applyMode = DemoApplyMode.Everything" />
+                <span><strong>Всё</strong> — оформление, страницы, контакты и меню, статьи.</span></label>
+            <div class="actions">
+                <button type="button" class="btn-primary" @onclick="Apply">Применить</button>
+                <button type="button" class="ghost" @onclick="() => applyName = null">Отмена</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private enum Section { Pages, PageEdit, Articles, Leads, Media, Settings, Theme, Layouts }
+
+    private Section section = Section.Pages;
+    private string? message, error;
+    private bool confirmReset, palette;
+
+    // Страница в конструкторе.
+    private PackagePage? pg;
+    private PageOptions? pageOptions;
+    private int tab;
+    private int? selected;
+    private object? settings;
+    private BlockType? selectedType;
+    private int previewWidth;
+    private string saveState = "";
+    private CancellationTokenSource? saveCts;
+    private DotNetObjectReference<DemoAdmin>? self;
+
+    // Новая страница.
+    private string newTitle = "", newPath = "/", copyFrom = "";
+
+    // Сайт.
+    private SiteSettings? siteSettings;
+    private ThemeSettings? theme;
+
+    // Вёрстки.
+    private string saveName = "", saveDescription = "";
+    private string? applyName;
+    private Func<LayoutPackage>? applySource;
+    private DemoApplyMode applyMode = DemoApplyMode.ThemeOnly;
+
+    private PackageArticle? article;
+
+    private string On(string key) => section.ToString().ToLowerInvariant() == key || (key == "pages" && section == Section.PageEdit) ? "active" : "";
+
+    private static string SiteUrl(string path) => "?mode=site&path=" + Uri.EscapeDataString(path);
+
+    protected override void OnInitialized() => State.Changed += StateHasChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("scDemo.listenPreview", self);
+        }
+        await JS.InvokeVoidAsync("scDemo.fit");
+    }
+
+    private async Task Go(Section s)
+    {
+        await FlushSave();
+        message = error = null;
+        section = s;
+        article = null;
+        if (s == Section.Settings) siteSettings = State.Settings();
+        if (s == Section.Theme) theme = State.Theme();
+    }
+
+    // ── Страницы ──
+    private void SuggestPath() => newPath = "/" + Slug(newTitle);
+
+    private static string Slug(string title)
+    {
+        var map = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя".Zip(new[] { "a","b","v","g","d","e","e","zh","z","i","y","k","l","m","n","o","p","r","s","t","u","f","kh","ts","ch","sh","shch","","y","","e","yu","ya" })
+            .ToDictionary(x => x.First, x => x.Second);
+        var sb = new System.Text.StringBuilder();
+        foreach (var ch in title.ToLowerInvariant())
+            sb.Append(map.TryGetValue(ch, out var s) ? s : ch is >= 'a' and <= 'z' or >= '0' and <= '9' ? ch.ToString() : "-");
+        return System.Text.RegularExpressions.Regex.Replace(sb.ToString(), "-+", "-").Trim('-');
+    }
+
+    private async Task CreatePage()
+    {
+        error = message = null;
+        var path = newPath.Trim().ToLowerInvariant();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(path, "^/([a-z0-9-]+(/[a-z0-9-]+)*)?$") || path.StartsWith("/articles/"))
+        {
+            error = "Адрес: начинается с «/», дальше латиница, цифры и дефис. Например, /nalogi.";
+            return;
+        }
+        if (State.Page(path) is not null) { error = "Страница с таким адресом уже есть."; return; }
+        if (string.IsNullOrWhiteSpace(newTitle)) { error = "Укажите заголовок."; return; }
+        PackagePage created;
+        if (State.Page(copyFrom) is { } source)
+        {
+            created = LayoutPackage.Parse(new LayoutPackage { Pages = [source] }.ToJson(false)).Pages[0];
+            created.Path = path;
+            created.Title = newTitle.Trim();
+        }
+        else
+        {
+            created = new PackagePage { Path = path, Title = newTitle.Trim(), Blocks = [PackageBlock.From(new PageTitleBlock { Title = newTitle.Trim() })] };
+        }
+        State.Package.Pages.Add(created);
+        await State.SaveAsync();
+        newTitle = "";
+        newPath = "/";
+        OpenPage(created);
+        message = "Страница создана. Чтобы она появилась в меню — добавьте пункт в «Контакты и меню».";
+    }
+
+    private void OpenPage(PackagePage p)
+    {
+        pg = p;
+        pageOptions = p.Options.Deserialize<PageOptions>(BlockTypes.Json) ?? new();
+        section = Section.PageEdit;
+        tab = 0;
+        SelectBlock(p.Blocks.Count > 0 ? 0 : null);
+    }
+
+    private void SelectBlock(int? index)
+    {
+        selected = index;
+        settings = null;
+        selectedType = null;
+        if (pg is null || index is not int i || i >= pg.Blocks.Count) return;
+        selectedType = BlockTypes.Find(pg.Blocks[i].Type);
+        settings = selectedType?.Deserialize(pg.Blocks[i].Data.ToJsonString());
+    }
+
+    private async Task Select(int index)
+    {
+        await FlushSave();
+        SelectBlock(index);
+        await JS.InvokeVoidAsync("scDemo.scrollPreview", index);
+    }
+
+    [JSInvokable]
+    public async Task SelectFromPreview(int index)
+    {
+        if (pg is null || index >= pg.Blocks.Count) return;
+        await FlushSave();
+        tab = 0;
+        SelectBlock(index);
+        StateHasChanged();
+    }
+
+    private static string Caption(PackageBlock b)
+    {
+        var type = BlockTypes.Find(b.Type);
+        return type is null ? "" : MiniMarkup.Plain(FieldMeta.Caption(type.Deserialize(b.Data.ToJsonString())));
+    }
+
+    // Автосохранение через 0,4 с после последней правки: предпросмотр перерисуется по событию storage.
+    private void ScheduleSave()
+    {
+        saveCts?.Cancel();
+        saveCts = new CancellationTokenSource();
+        var token = saveCts.Token;
+        saveState = "есть изменения…";
+        _ = Task.Run(async () =>
+        {
+            try { await Task.Delay(400, token); } catch (TaskCanceledException) { return; }
+            await InvokeAsync(async () => { await SaveBlockAsync(); StateHasChanged(); });
+        });
+    }
+
+    private async Task FlushSave()
+    {
+        if (saveCts is null) return;
+        saveCts.Cancel();
+        await SaveBlockAsync();
+    }
+
+    private async Task SaveBlockAsync()
+    {
+        saveCts = null;
+        if (pg is not null && settings is not null && selected is int i && i < pg.Blocks.Count)
+            pg.Blocks[i].Data = DemoState.ToNode(settings);
+        await State.SaveAsync();
+        saveState = "сохранено";
+    }
+
+    private async Task SaveNowAsync() => await State.SaveAsync();
+
+    private async Task Move(int index, int delta)
+    {
+        await FlushSave();
+        var b = pg!.Blocks[index];
+        pg.Blocks.RemoveAt(index);
+        pg.Blocks.Insert(index + delta, b);
+        await State.SaveAsync();
+        SelectBlock(index + delta);
+    }
+
+    private async Task ToggleVisible(int index)
+    {
+        await FlushSave();
+        pg!.Blocks[index].IsVisible = !pg.Blocks[index].IsVisible;
+        await State.SaveAsync();
+    }
+
+    private async Task Duplicate(int index)
+    {
+        await FlushSave();
+        var src = pg!.Blocks[index];
+        pg.Blocks.Insert(index + 1, new PackageBlock { Type = src.Type, IsVisible = src.IsVisible, Style = src.Style, Data = JsonNode.Parse(src.Data.ToJsonString())!.AsObject() });
+        await State.SaveAsync();
+        SelectBlock(index + 1);
+    }
+
+    private async Task Delete(int index)
+    {
+        saveCts?.Cancel();
+        saveCts = null;
+        pg!.Blocks.RemoveAt(index);
+        await State.SaveAsync();
+        SelectBlock(pg.Blocks.Count == 0 ? null : Math.Min(index, pg.Blocks.Count - 1));
+    }
+
+    private async Task Add(BlockType type)
+    {
+        await FlushSave();
+        palette = false;
+        var position = selected is int s ? s + 1 : pg!.Blocks.Count;
+        var used = pg!.Blocks.Select(b => b.Anchor).ToHashSet();
+        var block = PackageBlock.From(type.Create(), type.DefaultAnchor.Length > 0 && !used.Contains(type.DefaultAnchor) ? type.DefaultAnchor : "");
+        pg.Blocks.Insert(position, block);
+        await State.SaveAsync();
+        SelectBlock(position);
+    }
+
+    private async Task SetWidth(int w)
+    {
+        previewWidth = w;
+        await Task.Yield();
+    }
+
+    private async Task SaveOptions()
+    {
+        pg!.Options = DemoState.ToNode(pageOptions!);
+        await State.SaveAsync();
+    }
+
+    private async Task ChangePath(string? value)
+    {
+        var path = (value ?? "").Trim().ToLowerInvariant();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(path, "^/([a-z0-9-]+(/[a-z0-9-]+)*)?$") || State.Page(path) is not null || path == "/")
+        {
+            error = "Такой адрес не подходит или уже занят.";
+            return;
+        }
+        pg!.Path = path;
+        await State.SaveAsync();
+    }
+
+    private async Task DeletePage()
+    {
+        State.Package.Pages.Remove(pg!);
+        await State.SaveAsync();
+        pg = null;
+        section = Section.Pages;
+        message = "Страница удалена (вернуть можно сбросом демо или применением вёрстки).";
+    }
+
+    // ── Сайт ──
+    private Task SaveSettings() => State.SetSettingsAsync(siteSettings!);
+    private Task SaveTheme() => State.SetThemeAsync(theme!);
+
+    private async Task ResetTheme()
+    {
+        theme = new ThemeSettings();
+        await State.SetThemeAsync(theme);
+    }
+
+    // ── Вёрстки ──
+    private void AskApply(string name, Func<LayoutPackage> source)
+    {
+        applyName = name;
+        applySource = source;
+        applyMode = DemoApplyMode.ThemeOnly;
+    }
+
+    private async Task Apply()
+    {
+        var source = applySource!();
+        applyName = null;
+        await State.ApplyAsync(source, applyMode);
+        message = $"Вёрстка «{source.Name}» применена. Прежний вариант сохранён в списке как «До применения…». Откройте демо-сайт, чтобы посмотреть.";
+    }
+
+    private async Task SaveLayout()
+    {
+        if (string.IsNullOrWhiteSpace(saveName)) { error = "Укажите название вёрстки."; return; }
+        await State.SaveLayoutAsync(saveName.Trim(), saveDescription.Trim());
+        saveName = saveDescription = "";
+        message = "Текущий сайт сохранён как вёрстка.";
+    }
+
+    private Task DownloadCurrent()
+    {
+        var copy = LayoutPackage.Parse(State.Package.ToJson(false));
+        copy.Name = "Сайт из демо";
+        copy.CreatedAt = DateTime.UtcNow;
+        return Download(copy.Name, copy.ToJson());
+    }
+
+    private async Task Download(string name, string json) =>
+        await JS.InvokeVoidAsync("scDemo.download", (Slug(name) is { Length: > 0 } s ? s : "vyorstka") + ".json", json);
+
+    private async Task UploadLayout(InputFileChangeEventArgs e)
+    {
+        error = message = null;
+        try
+        {
+            using var reader = new StreamReader(e.File.OpenReadStream(20 * 1024 * 1024));
+            var package = LayoutPackage.Parse(await reader.ReadToEndAsync());
+            var name = string.IsNullOrWhiteSpace(package.Name) ? Path.GetFileNameWithoutExtension(e.File.Name) : package.Name;
+            await State.AddLayoutAsync(new SavedDemoLayout(name, "Загружено из файла", DateTime.UtcNow, package.ToJson(false)));
+            message = "Вёрстка загружена — примените её из списка.";
+        }
+        catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException)
+        {
+            error = "Не удалось прочитать файл вёрстки: " + ex.Message;
+        }
+    }
+
+    private void ImageUploaded(string _) => message = "Картинка загружена — её можно выбрать в любом поле «Картинка».";
+
+    // ── Статьи ──
+    private async Task NewArticle()
+    {
+        State.Package.Articles ??= [];
+        var a = new PackageArticle
+        {
+            Slug = "novaya-statya-" + DateTime.UtcNow.ToString("HHmmss"), Title = "Новая статья", PublishedOn = DateOnly.FromDateTime(DateTime.UtcNow),
+            ReadMinutes = 3, IsPublished = false, Body = "Текст статьи.",
+        };
+        State.Package.Articles.Insert(0, a);
+        await State.SaveAsync();
+        article = a;
+    }
+
+    private async Task DeleteArticle()
+    {
+        State.Package.Articles?.Remove(article!);
+        article = null;
+        await State.SaveAsync();
+    }
+
+    private async Task Reset()
+    {
+        confirmReset = false;
+        await State.ResetAsync();
+        pg = null;
+        section = Section.Pages;
+        message = "Демо сброшено к исходной вёрстке.";
+    }
+
+    public void Dispose()
+    {
+        State.Changed -= StateHasChanged;
+        self?.Dispose();
+    }
+}

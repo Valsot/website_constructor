@@ -432,3 +432,4 @@ main { min-height: 60vh; }
 .variant-bar a:hover { background: rgb(255 255 255 / .12); opacity: 1; }
 .variant-bar a.on { background: #fff; color: var(--dark); opacity: 1; }
 @media (max-width: 640px) { .variant-bar span { display: none; } .variant-bar { bottom: 8px; } }
+.demo-bar a { opacity: 1; }

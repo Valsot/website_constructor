@@ -1,0 +1,9 @@
+@* Предпросмотр страницы демо-сайта в iframe (обновляется сам при сохранении). *@
+<div class="preview-pane">
+    <div class="preview-bar"><span>Предпросмотр</span><a href="@($"?mode=site&path={Uri.EscapeDataString(Path)}")" target="_blank">Открыть ↗</a></div>
+    <div class="preview-frame-wrap"><iframe src="@($"?mode=preview&page={Uri.EscapeDataString(Path)}")" title="Предпросмотр" data-width="0"></iframe></div>
+</div>
+
+@code {
+    [Parameter] public string Path { get; set; } = "/";
+}

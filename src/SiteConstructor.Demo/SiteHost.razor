@@ -1,0 +1,123 @@
+@* Демо-сайт целиком (?mode=site&path=/адрес): как увидят посетители. Ссылки на страницы остаются внутри демо. *@
+@inject DemoState State
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@implements IDisposable
+
+@if (article is not null)
+{
+    <SiteShell @key="version" Title="@article.Title" Description="@article.Excerpt" Options="articlesOptions" Banner="banner">
+        <ArticleBody Article="article" />
+    </SiteShell>
+}
+else if (pg is not null)
+{
+    <SiteShell @key="version" Title="@pg.Title" Description="@pg.Description" Options="pg.Options" Banner="banner">
+        @foreach (var b in pg.Blocks)
+        {
+            <BlockHost Block="b" />
+        }
+    </SiteShell>
+}
+else
+{
+    <SiteShell @key="version" Title="Страница не найдена" NoIndex="true" Banner="banner">
+        <section class="blk">
+            <div class="container narrow page-title">
+                <p class="caps label accent">Ошибка 404</p>
+                <h1 class="h1 h1-page">Такой страницы нет</h1>
+                <p class="lead">Возможно, её удалили в демо-админке.</p>
+                <div class="hero-buttons"><Btn Text="На главную" Href="/" Kind="dark" /></div>
+            </div>
+        </section>
+    </SiteShell>
+}
+
+@code {
+    private RenderPage? pg;
+    private ArticleView? article;
+    private PageOptions? articlesOptions;
+    private string path = "/", hash = "";
+    private int version;
+    private bool scrollPending = true;
+    private DotNetObjectReference<SiteHost>? self;
+
+    private RenderFragment banner => @<nav class="variant-bar demo-bar"><span>Демо-сайт</span><a href="@AdminUrl" data-out="1">← В демо-админку</a></nav>;
+
+    private string AdminUrl => Nav.BaseUri;
+
+    protected override void OnInitialized()
+    {
+        ReadLocation();
+        Build();
+        State.Changed += OnChanged;
+        Nav.LocationChanged += OnLocation;
+    }
+
+    private void ReadLocation()
+    {
+        var uri = new Uri(Nav.Uri);
+        var p = System.Web.HttpUtility.ParseQueryString(uri.Query)["path"] ?? "/";
+        var i = p.IndexOf('#');
+        (path, hash) = i >= 0 ? (p[..i], p[i..]) : (p, uri.Fragment);
+        if (path.Length > 1) path = path.TrimEnd('/');
+        if (path == "") path = "/";
+    }
+
+    private void Build()
+    {
+        article = null;
+        pg = null;
+        if (path.StartsWith("/articles/"))
+        {
+            var slug = path["/articles/".Length..];
+            article = State.Articles().FirstOrDefault(a => a.Slug == slug);
+            var list = State.Page("/articles");
+            articlesOptions = list is null ? null : RenderPage.FromPackage(list).Options;
+        }
+        else if (State.Page(path) is { } p)
+        {
+            pg = RenderPage.FromPackage(p);
+        }
+        version++;
+    }
+
+    private void OnChanged() { Build(); StateHasChanged(); }
+
+    private void OnLocation(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        ReadLocation();
+        Build();
+        scrollPending = true;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void Go(string href) => Nav.NavigateTo("?mode=site&path=" + Uri.EscapeDataString(href));
+
+    [JSInvokable]
+    public Task Reload() => State.LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("scDemo.onStorage", self);
+            await JS.InvokeVoidAsync("scDemo.siteSetup", self);
+        }
+        await JS.InvokeVoidAsync("scDemo.afterRender", false);
+        if (scrollPending)
+        {
+            scrollPending = false;
+            await JS.InvokeVoidAsync("scDemo.scrollToHash", hash);
+        }
+    }
+
+    public void Dispose()
+    {
+        State.Changed -= OnChanged;
+        Nav.LocationChanged -= OnLocation;
+        self?.Dispose();
+    }
+}

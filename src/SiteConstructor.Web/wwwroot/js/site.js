@@ -31,14 +31,31 @@
     }
 
     // Шапка: белый фон после прокрутки.
-    var header = document.querySelector("[data-header]");
-    function onScroll() { if (header) header.classList.toggle("scrolled", window.scrollY > 8); }
+    function onScroll() {
+        var h = document.querySelector("[data-header]");
+        if (h) h.classList.toggle("scrolled", window.scrollY > 8);
+    }
     window.addEventListener("scroll", onScroll, { passive: true });
+
+    // Привязка к элементу — один раз (siteInit вызывается повторно, когда страницу перерисовывает демо в браузере).
+    function once(el, key) {
+        if (el.dataset["bound" + key]) return false;
+        el.dataset["bound" + key] = "1";
+        return true;
+    }
+    var io = "IntersectionObserver" in window ? new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+            if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+        });
+    }, { rootMargin: "0px 0px -8% 0px" }) : null;
+
+    function init() {
     onScroll();
+    var header = document.querySelector("[data-header]");
 
     // Мобильное меню.
     var toggle = document.querySelector("[data-menu-toggle]");
-    if (toggle && header) {
+    if (toggle && header && once(toggle, "Menu")) {
         toggle.addEventListener("click", function () {
             var open = header.classList.toggle("menu-open");
             toggle.setAttribute("aria-expanded", open ? "true" : "false");
@@ -49,20 +66,14 @@
     }
 
     // Появление блоков при прокрутке.
-    var items = document.querySelectorAll(".reveal");
-    if ("IntersectionObserver" in window) {
-        var io = new IntersectionObserver(function (entries) {
-            entries.forEach(function (e) {
-                if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-            });
-        }, { rootMargin: "0px 0px -8% 0px" });
-        items.forEach(function (el) { io.observe(el); });
-    } else {
-        items.forEach(function (el) { el.classList.add("in"); });
-    }
+    document.querySelectorAll(".reveal").forEach(function (el) {
+        if (!once(el, "Reveal")) return;
+        if (io) io.observe(el); else el.classList.add("in");
+    });
 
     // «Показать ещё N услуг».
     document.querySelectorAll("[data-more-button]").forEach(function (btn) {
+        if (!once(btn, "More")) return;
         btn.addEventListener("click", function () {
             var section = btn.closest(".container");
             section.querySelectorAll("[data-more-item]").forEach(function (el) { el.hidden = false; el.classList.add("in"); });
@@ -75,7 +86,7 @@
         var slider = section.querySelector("[data-slider]");
         var cards = slider ? slider.querySelectorAll(".review") : [];
         var dots = section.querySelectorAll("[data-dots] i");
-        if (!slider || cards.length === 0) return;
+        if (!slider || cards.length === 0 || !once(slider, "Slider")) return;
         function step() { return cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : slider.clientWidth; }
         function current() { return Math.round(slider.scrollLeft / step()); }
         function go(index) {
@@ -96,13 +107,14 @@
 
     // Форма заявки: отправка без перезагрузки. На статической копии (GitHub Pages) сервера нет — показываем пояснение.
     document.querySelectorAll("[data-lead-form]").forEach(function (form) {
+        if (!once(form, "Form")) return;
         var errorBox = form.querySelector("[data-form-error]");
         function showError(text) { if (errorBox) { errorBox.textContent = text; errorBox.hidden = false; } }
         form.addEventListener("submit", function (ev) {
             ev.preventDefault();
             if (errorBox) errorBox.hidden = true;
             if (isStatic) {
-                showError("Это демонстрационная копия сайта на GitHub Pages: заявки здесь не отправляются. На установленном сайте заявка попадёт в админку, раздел «Заявки».");
+                showError("Это демонстрационная копия сайта: заявки здесь не отправляются. На установленном сайте заявка попадёт в админку, раздел «Заявки».");
                 return;
             }
             var button = form.querySelector("button[type=submit]");
@@ -124,4 +136,8 @@
                 .catch(function () { showError("Нет связи с сайтом. Попробуйте ещё раз или позвоните нам."); button.disabled = false; });
         });
     });
+    }
+
+    window.siteInit = init;
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
