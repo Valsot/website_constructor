@@ -1,0 +1,34 @@
+@page "/admin/articles"
+@rendermode InteractiveServer
+@inherits AdminBase
+@inject ArticleService Articles
+
+<PageTitle>Статьи — админка</PageTitle>
+<div class="page-head">
+    <h1>Статьи</h1>
+    <a class="btn-primary" href="/admin/articles/0">+ Новая статья</a>
+</div>
+<p class="muted">Статьи выводит блок «Статьи» (последние на главной) и страница <a href="/articles" target="_blank">/articles</a>. Каждая статья открывается по адресу /articles/адрес-статьи.</p>
+<table class="tbl">
+    <thead><tr><th>Заголовок</th><th>Дата</th><th>Состояние</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var a in rows)
+        {
+            <tr>
+                <td><a href="/admin/articles/@a.Id"><strong>@a.Title</strong></a><br /><span class="mono small muted">/articles/@a.Slug</span></td>
+                <td>@SiteTime.LongDate(a.PublishedOn)</td>
+                <td>@if (a.IsPublished) { <span class="tag ok">на сайте</span> } else { <span class="tag gray">черновик</span> }</td>
+                <td class="row-actions"><a class="btn-sm" href="/admin/articles/@a.Id">Править</a></td>
+            </tr>
+        }
+    </tbody>
+</table>
+@if (rows.Count == 0)
+{
+    <p class="muted">Статей пока нет.</p>
+}
+
+@code {
+    private List<ArticleRow> rows = [];
+    protected override async Task LoadAsync() => rows = await Articles.ListAsync();
+}

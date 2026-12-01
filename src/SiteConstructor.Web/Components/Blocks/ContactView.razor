@@ -1,0 +1,95 @@
+@inject NavigationManager Nav
+@{
+    var look = Look;
+    var s = look?.Settings;
+}
+<div class="container container-md">
+    <SectionHead Title="@Settings.Title" Subtitle="@Settings.Subtitle" Center="true" />
+    <div class="contact-grid @(Settings.ShowContacts ? null : "single")">
+        <div class="card contact-form reveal">
+            <div class="form-steps">
+                <span class="on"><b>1</b>@Settings.StepOne</span>
+                <span><b>2</b>@Settings.StepTwo</span>
+            </div>
+            @if (Settings.Bullets.Count > 0)
+            {
+                <ul class="checks">
+                    @foreach (var b in Settings.Bullets)
+                    {
+                        <li><span class="check">@Icons.Svg("check", 12)</span>@b</li>
+                    }
+                </ul>
+            }
+            @if (sent)
+            {
+                <p class="form-ok" role="status">@Settings.SuccessText</p>
+            }
+            else
+            {
+                <form method="post" action="/api/leads" class="lead-form" data-lead-form data-success="@Settings.SuccessText">
+                    <input type="hidden" name="page" value="@pagePath" />
+                    <div class="hp" aria-hidden="true"><label>Сайт <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+                    <div class="fields">
+                        <label class="field"><span>Имя</span><input name="name" required maxlength="200" autocomplete="name" placeholder="Как к вам обращаться" /></label>
+                        <label class="field"><span>Телефон</span><input name="phone" required type="tel" maxlength="30" autocomplete="tel" placeholder="+7 (___) ___-__-__" /></label>
+                        <label class="field wide"><span>Задача <em>(необязательно)</em></span><textarea name="message" rows="3" maxlength="2000" placeholder="Коротко опишите, что нужно"></textarea></label>
+                    </div>
+                    <label class="consent"><input type="checkbox" name="consent" required /> <span>@MiniMarkup.ToMarkup(s?.ConsentText)</span></label>
+                    @if (!string.IsNullOrEmpty(error))
+                    {
+                        <p class="form-error" role="alert">@error</p>
+                    }
+                    <p class="form-error" role="alert" data-form-error hidden></p>
+                    <button type="submit" class="btn btn-gradient btn-block">@Settings.ButtonText</button>
+                    @if (!string.IsNullOrWhiteSpace(Settings.ButtonNote))
+                    {
+                        <p class="form-note">@Settings.ButtonNote</p>
+                    }
+                </form>
+            }
+        </div>
+        @if (Settings.ShowContacts && s is not null)
+        {
+            <aside class="card contact-card reveal">
+                @if (!string.IsNullOrWhiteSpace(s.Phone))
+                {
+                    <div class="contact-row"><span class="icon-soft">@Icons.Svg("phone", 18)</span><div><span class="small">Телефон</span><a class="big" href="@Phones.ToTel(s.Phone)">@s.Phone</a></div></div>
+                }
+                @if (!string.IsNullOrWhiteSpace(s.Email))
+                {
+                    <div class="contact-row"><span class="icon-soft">@Icons.Svg("mail", 18)</span><div><span class="small">Email</span><a class="big" href="mailto:@s.Email">@s.Email</a></div></div>
+                }
+                @if (!string.IsNullOrWhiteSpace(s.Address))
+                {
+                    <div class="contact-row"><span class="icon-soft">@Icons.Svg("map-pin", 18)</span><div><span class="small">Адрес</span><strong>@s.Address</strong>@if (!string.IsNullOrWhiteSpace(s.AddressNote)){<span class="small">@s.AddressNote</span>}</div></div>
+                }
+                @if (!string.IsNullOrWhiteSpace(s.WorkHours))
+                {
+                    <div class="contact-row"><span class="icon-soft">@Icons.Svg("clock", 18)</span><div><span class="small">Работаем</span><strong class="big">@s.WorkHours</strong></div></div>
+                }
+                @if (!string.IsNullOrWhiteSpace(Settings.ContactsNote))
+                {
+                    <p class="contact-note">@Settings.ContactsNote</p>
+                }
+            </aside>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public ContactBlock Settings { get; set; } = new();
+    [CascadingParameter] public SiteLook? Look { get; set; }
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
+
+    private bool sent;
+    private string? error;
+    private string pagePath = "/";
+
+    protected override void OnInitialized()
+    {
+        var q = HttpContext?.Request.Query;
+        sent = q?["sent"].ToString() == "1";
+        error = q?["error"].ToString();
+        pagePath = HttpContext?.Request.Path.Value ?? "/";
+    }
+}

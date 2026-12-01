@@ -1,0 +1,15 @@
+<div class="container @(Settings.Narrow ? "narrow" : null) page-title">
+    @if (!string.IsNullOrWhiteSpace(Settings.BackText))
+    {
+        <SiteLink Href="@Settings.BackLink" Class="back-link">@Icons.Svg("arrow-left", 14) @Settings.BackText</SiteLink>
+    }
+    <h1 class="h1 h1-page reveal">@MiniMarkup.Heading(Settings.Title)</h1>
+    @if (!string.IsNullOrWhiteSpace(Settings.Subtitle))
+    {
+        <p class="lead reveal">@Settings.Subtitle</p>
+    }
+</div>
+
+@code {
+    [Parameter] public PageTitleBlock Settings { get; set; } = new();
+}

@@ -1,0 +1,24 @@
+<div class="container narrow-md">
+    <SectionHead Title="@Settings.Title" Subtitle="@Settings.Subtitle" />
+    <div class="faq">
+        @foreach (var f in Settings.Items)
+        {
+            <details class="faq-item reveal">
+                <summary><span>@f.Question</span><span class="faq-plus">@Icons.Svg("plus", 16)</span></summary>
+                <div class="faq-answer prose">@MiniMarkup.ToMarkup(f.Answer)</div>
+            </details>
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Settings.Note))
+    {
+        <p class="note center">@Settings.Note</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(Settings.ButtonText))
+    {
+        <div class="center-row"><Btn Text="@Settings.ButtonText" Href="@Settings.ButtonLink" Kind="glow" IconBefore="message" /></div>
+    }
+</div>
+
+@code {
+    [Parameter] public FaqBlock Settings { get; set; } = new();
+}

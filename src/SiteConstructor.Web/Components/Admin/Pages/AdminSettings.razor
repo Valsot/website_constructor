@@ -1,0 +1,32 @@
+@page "/admin/settings"
+@rendermode InteractiveServer
+@inherits AdminBase
+@inject SettingsService Settings
+
+<PageTitle>Контакты и меню — админка</PageTitle>
+<div class="page-head">
+    <h1>Контакты и меню</h1>
+    <button type="button" class="btn-primary" @onclick="Save">Сохранить</button>
+</div>
+<p class="muted">Общие данные для всех страниц: шапка, подвал, контакты в блоках «Обложка» и «Заявка и контакты». Сохраняются и видны на сайте сразу.
+    @if (updatedAt is not null) { <span>Последнее изменение: @SiteTime.Format(updatedAt.Value) @updatedBy.</span> }</p>
+<Alerts Message="@Message" Error="@Error" />
+@if (model is not null)
+{
+    <div class="panel"><ObjectEditor Value="model" OpenGroups="true" /></div>
+    <button type="button" class="btn-primary" @onclick="Save">Сохранить</button>
+}
+
+@code {
+    private SiteSettings? model;
+    private DateTime? updatedAt;
+    private string? updatedBy;
+
+    protected override async Task LoadAsync()
+    {
+        var s = await Settings.GetAsync();
+        (model, updatedAt, updatedBy) = (s.Settings, s.UpdatedAt, s.UpdatedBy);
+    }
+
+    private Task Save() => Run(async () => { await Settings.SaveAsync(model, null, UserName); await LoadAsync(); }, "Сохранено.");
+}

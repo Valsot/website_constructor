@@ -1,0 +1,24 @@
+<div class="container">
+    <SectionHead Title="@Settings.Title" Subtitle="@Settings.Subtitle" />
+    <ol class="steps">
+        @for (var i = 0; i < Settings.Steps.Count; i++)
+        {
+            var st = Settings.Steps[i];
+            <li class="step @(st.Highlight ? "highlight" : null) reveal">
+                <span class="step-num">@((i + 1).ToString("00"))</span>
+                <div>
+                    <h3 class="h3">@st.Title</h3>
+                    <p>@st.Text</p>
+                </div>
+            </li>
+        }
+    </ol>
+    @if (!string.IsNullOrWhiteSpace(Settings.ButtonText))
+    {
+        <div class="center-row"><Btn Text="@Settings.ButtonText" Href="@Settings.ButtonLink" Kind="dark" IconBefore="calculator" Class="btn-shadow" /></div>
+    }
+</div>
+
+@code {
+    [Parameter] public StepsBlock Settings { get; set; } = new();
+}

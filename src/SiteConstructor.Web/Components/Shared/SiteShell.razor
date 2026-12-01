@@ -1,0 +1,162 @@
+@inject SiteStore Store
+@inject NavigationManager Nav
+
+@if (look is not null)
+{
+    var s = look.Settings;
+    var menu = Options?.Menu is { Count: > 0 } m ? m : s.Menu;
+    var buttonText = string.IsNullOrWhiteSpace(Options?.HeaderButtonText) ? s.HeaderButtonText : Options!.HeaderButtonText;
+    var buttonLink = string.IsNullOrWhiteSpace(Options?.HeaderButtonLink) ? s.HeaderButtonLink : Options!.HeaderButtonLink;
+    var fonts = Theme.Fonts(look.Theme.Fonts);
+
+    <PageTitle>@(string.IsNullOrWhiteSpace(Title) ? s.SiteName : MiniMarkup.Plain(Title))</PageTitle>
+    <HeadContent>
+        <meta name="description" content="@(string.IsNullOrWhiteSpace(Description) ? s.DefaultDescription : Description)" />
+        <meta property="og:title" content="@(string.IsNullOrWhiteSpace(Title) ? s.SiteName : MiniMarkup.Plain(Title))" />
+        <meta property="og:description" content="@(string.IsNullOrWhiteSpace(Description) ? s.DefaultDescription : Description)" />
+        <meta property="og:type" content="website" />
+        <meta name="theme-color" content="@look.Theme.Primary" />
+        @if (!string.IsNullOrEmpty(s.Logo))
+        {
+            <link rel="icon" href="@s.Logo" />
+        }
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link rel="stylesheet" href="@fonts.GoogleFontsUrl" />
+        <link rel="stylesheet" href="/css/site.css?v=@App.Version" />
+        <style>@look.ThemeCss</style>
+        @if (NoIndex)
+        {
+            <meta name="robots" content="noindex" />
+        }
+    </HeadContent>
+
+    <div class="site @(look.Theme.Animations ? "anim" : null)">
+        <header class="site-header" data-header>
+            <div class="container header-row">
+                <a class="logo" href="/" aria-label="@s.SiteName — на главную">
+                    @if (!string.IsNullOrEmpty(s.Logo))
+                    {
+                        <img src="@s.Logo" alt="@s.SiteName" />
+                    }
+                    @if (!string.IsNullOrEmpty(s.LogoText) || string.IsNullOrEmpty(s.Logo))
+                    {
+                        <span class="logo-text">@(string.IsNullOrEmpty(s.LogoText) ? s.SiteName : s.LogoText)</span>
+                    }
+                </a>
+                <nav class="main-nav" aria-label="Главное меню">
+                    @foreach (var item in menu)
+                    {
+                        <SiteLink Href="@item.Link">@item.Text</SiteLink>
+                    }
+                </nav>
+                <div class="header-actions">
+                    @if (!string.IsNullOrWhiteSpace(s.Phone))
+                    {
+                        <a class="header-phone" href="@Phones.ToTel(s.Phone)">@Icons.Svg("phone", 16)<span>@s.Phone</span></a>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(buttonText))
+                    {
+                        <SiteLink Href="@buttonLink" Class="btn btn-primary btn-sm">@buttonText</SiteLink>
+                    }
+                    <button class="menu-toggle" type="button" aria-label="Открыть меню" aria-expanded="false" data-menu-toggle>
+                        <span class="i-open">@Icons.Svg("menu", 24)</span><span class="i-close">@Icons.Svg("x", 24)</span>
+                    </button>
+                </div>
+            </div>
+            <div class="mobile-menu" data-mobile-menu>
+                <nav class="container" aria-label="Меню">
+                    @foreach (var item in menu)
+                    {
+                        <SiteLink Href="@item.Link">@item.Text</SiteLink>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(s.Phone))
+                    {
+                        <a class="mobile-phone" href="@Phones.ToTel(s.Phone)">@Icons.Svg("phone", 18) @s.Phone</a>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(buttonText))
+                    {
+                        <SiteLink Href="@buttonLink" Class="btn btn-primary">@buttonText</SiteLink>
+                    }
+                </nav>
+            </div>
+        </header>
+
+        @if (Banner is not null)
+        {
+            @Banner
+        }
+
+        <main id="main">
+            <CascadingValue Value="look" IsFixed="true">
+                @ChildContent
+            </CascadingValue>
+        </main>
+
+        <footer class="site-footer">
+            <div class="container">
+                <div class="footer-top">
+                    <div class="footer-contacts">
+                        <a class="logo logo-sm" href="/" aria-label="На главную">
+                            @if (!string.IsNullOrEmpty(s.Logo))
+                            {
+                                <img src="@s.Logo" alt="" />
+                            }
+                            else
+                            {
+                                <span class="logo-text">@(string.IsNullOrEmpty(s.LogoText) ? s.SiteName : s.LogoText)</span>
+                            }
+                        </a>
+                        <p class="footer-line">
+                            @if (!string.IsNullOrWhiteSpace(s.Phone))
+                            {
+                                <a href="@Phones.ToTel(s.Phone)">@s.Phone</a>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(s.Phone) && !string.IsNullOrWhiteSpace(s.Email))
+                            {
+                                <span class="dot">·</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(s.Email))
+                            {
+                                <a href="mailto:@s.Email">@s.Email</a>
+                            }
+                        </p>
+                        @if (!string.IsNullOrWhiteSpace(s.Address))
+                        {
+                            <p class="footer-address">@s.Address@(string.IsNullOrWhiteSpace(s.AddressNote) ? "" : ", " + s.AddressNote)</p>
+                        }
+                    </div>
+                    <nav class="footer-nav" aria-label="Меню подвала">
+                        @foreach (var item in s.FooterMenu)
+                        {
+                            <SiteLink Href="@item.Link">@item.Text</SiteLink>
+                        }
+                    </nav>
+                </div>
+                <div class="footer-bottom">
+                    <span>@s.Requisites</span>
+                    <nav class="footer-docs" aria-label="Документы">
+                        @foreach (var item in s.FooterDocs)
+                        {
+                            <SiteLink Href="@item.Link">@item.Text</SiteLink>
+                        }
+                        <span>© @DateTime.UtcNow.Year</span>
+                    </nav>
+                </div>
+            </div>
+        </footer>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public PageOptions? Options { get; set; }
+    [Parameter] public bool NoIndex { get; set; }
+    [Parameter] public RenderFragment? Banner { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private SiteLook? look;
+
+    protected override async Task OnInitializedAsync() => look = await Store.GetLookAsync();
+}

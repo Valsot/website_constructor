@@ -1,0 +1,61 @@
+@page "/admin/login"
+@layout AdminBareLayout
+@using Microsoft.AspNetCore.Authentication
+@inject EditorAccounts Accounts
+@inject LoginThrottle Throttle
+@inject NavigationManager Nav
+
+<PageTitle>Вход в админку</PageTitle>
+<div class="login-card">
+    <h1>Вход в админку</h1>
+    <EditForm Model="Input" FormName="login" OnValidSubmit="Submit" method="post">
+        <label>Логин <InputText @bind-Value="Input.Login" autocomplete="username" autofocus /></label>
+        <label>Пароль <InputText @bind-Value="Input.Password" type="password" autocomplete="current-password" /></label>
+        @if (error is not null)
+        {
+            <p class="warn">@error</p>
+        }
+        <button type="submit" class="btn-primary">Войти</button>
+    </EditForm>
+    <p class="hint">Забыли пароль? На сервере: <code>SiteConstructor.Web reset-password логин новый-пароль</code> (см. README установщика).</p>
+</div>
+
+@code {
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+    [SupplyParameterFromForm] public LoginInput Input { get; set; } = new();
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+    private string? error;
+
+    public sealed class LoginInput
+    {
+        public string Login { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (HttpMethods.IsGet(HttpContext.Request.Method) && !await Accounts.AnyAsync())
+            Nav.NavigateTo(AdminAuth.FirstRunPath);
+    }
+
+    private async Task Submit()
+    {
+        var key = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "?";
+        if (Throttle.IsBlocked(key))
+        {
+            error = "Слишком много неудачных попыток. Подождите 5 минут.";
+            return;
+        }
+        var editor = await Accounts.CheckAsync(Input.Login, Input.Password);
+        if (editor is null)
+        {
+            Throttle.Fail(key);
+            error = "Неверный логин или пароль.";
+            return;
+        }
+        Throttle.Success(key);
+        await HttpContext.SignInAsync(AdminAuth.Scheme, EditorAccounts.Principal(editor));
+        var target = !string.IsNullOrEmpty(ReturnUrl) && ReturnUrl.StartsWith("/admin") ? ReturnUrl : "/admin";
+        Nav.NavigateTo(target, forceLoad: true);
+    }
+}

@@ -1,0 +1,13 @@
+@* Обёртка блока: секция с якорем и фоном, внутри — компонент типа блока. *@
+<section id="@(string.IsNullOrEmpty(Block.Anchor) ? null : Block.Anchor)" class="blk blk-@Block.Type.Key @(string.IsNullOrEmpty(Block.Style) ? null : "bg-" + Block.Style)" data-block-id="@(Preview ? Block.Id : null)">
+    <DynamicComponent Type="Block.Type.ComponentType" Parameters="parameters" />
+</section>
+
+@code {
+    [Parameter, EditorRequired] public RenderBlock Block { get; set; } = null!;
+    [Parameter] public bool Preview { get; set; }
+
+    private Dictionary<string, object> parameters = [];
+
+    protected override void OnParametersSet() => parameters = new() { ["Settings"] = Block.Settings };
+}

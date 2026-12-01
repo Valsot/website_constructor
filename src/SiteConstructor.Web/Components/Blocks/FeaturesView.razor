@@ -1,0 +1,23 @@
+<div class="container">
+    <SectionHead Title="@Settings.Title" Subtitle="@Settings.Subtitle" />
+    <div class="grid @(Settings.Variant == FeaturesVariant.Wide ? "grid-2" : "grid-3") features features-@Settings.Variant.ToString().ToLowerInvariant()">
+        @foreach (var f in Settings.Items)
+        {
+            <article class="card feature reveal">
+                <span class="@(Settings.Variant == FeaturesVariant.Compact ? "icon-soft" : "icon-tile")">@Icons.Svg(f.Icon, Settings.Variant == FeaturesVariant.Compact ? 18 : 22)</span>
+                <div>
+                    <h3 class="h3">@f.Title</h3>
+                    <p class="muted">@f.Text</p>
+                </div>
+            </article>
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Settings.ButtonText))
+    {
+        <div class="center-row"><Btn Text="@Settings.ButtonText" Href="@Settings.ButtonLink" Kind="glow" IconBefore="message" /></div>
+    }
+</div>
+
+@code {
+    [Parameter] public FeaturesBlock Settings { get; set; } = new();
+}

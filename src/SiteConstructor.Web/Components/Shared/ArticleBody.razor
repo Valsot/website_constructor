@@ -1,0 +1,25 @@
+<section class="blk">
+    <article class="container narrow article">
+        <a class="back-link" href="/articles">@Icons.Svg("arrow-left", 14) Все статьи</a>
+        <h1 class="h1 h1-article">@Article.Title</h1>
+        <div class="meta">
+            <span>@Icons.Svg("calendar", 14) @SiteTime.LongDate(Article.PublishedOn)</span>
+            <span>@Icons.Svg("clock", 14) @SiteTime.Minutes(Article.ReadMinutes)</span>
+        </div>
+        <hr />
+        <Img Src="@Article.CoverImage" Alt="" Class="article-cover" Eager="true" />
+        @if (!string.IsNullOrWhiteSpace(Article.Lead))
+        {
+            <p class="article-lead">@Article.Lead</p>
+        }
+        <div class="prose">@MiniMarkup.ToMarkup(Article.Body)</div>
+        <div class="article-cta">
+            <p>Остались вопросы по теме статьи? Обсудим вашу ситуацию на бесплатной консультации.</p>
+            <Btn Text="Задать вопрос аудитору" Href="/#contact" Kind="dark" />
+        </div>
+    </article>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ArticleView Article { get; set; } = null!;
+}

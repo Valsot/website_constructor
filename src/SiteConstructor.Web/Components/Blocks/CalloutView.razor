@@ -1,0 +1,10 @@
+<div class="container">
+    <div class="callout reveal">
+        <p>@Settings.Text</p>
+        <Btn Text="@Settings.ButtonText" Href="@Settings.ButtonLink" Kind="dark" IconBefore="calculator" />
+    </div>
+</div>
+
+@code {
+    [Parameter] public CalloutBlock Settings { get; set; } = new();
+}

@@ -1,0 +1,397 @@
+@page "/admin/pages/{Id:int}"
+@rendermode InteractiveServer
+@inherits AdminBase
+@implements IAsyncDisposable
+@inject PageService Pages
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(pg?.Title ?? "Страница") — конструктор</PageTitle>
+
+@if (pg is null)
+{
+    <p class="muted">@(notFound ? "Страница не найдена." : "Загрузка…")</p>
+}
+else
+{
+    <div class="editor-top">
+        <div>
+            <a href="/admin/pages" class="back">← Страницы</a>
+            <h1>@pg.Title <a class="mono small" href="@pg.Path" target="_blank">@pg.Path ↗</a></h1>
+        </div>
+        <div class="editor-status">
+            <span class="save-state">@saveState</span>
+            @if (pg.HasChanges)
+            {
+                <span class="tag accent">есть неопубликованные правки</span>
+                <button type="button" class="ghost" @onclick="Discard">Отменить правки</button>
+            }
+            else if (pg.HasPublished)
+            {
+                <span class="tag ok">как на сайте</span>
+            }
+            <button type="button" class="btn-primary" disabled="@(!pg.HasChanges && pg.HasPublished)" @onclick="Publish">Опубликовать</button>
+        </div>
+    </div>
+    <Alerts Message="@Message" Error="@Error" />
+
+    <div class="tabs">
+        <button type="button" class="@(tab == 0 ? "on" : null)" @onclick="() => tab = 0">Блоки</button>
+        <button type="button" class="@(tab == 1 ? "on" : null)" @onclick="() => tab = 1">Свойства страницы</button>
+        <button type="button" class="@(tab == 2 ? "on" : null)" @onclick="() => tab = 2">История версий (@pg.Versions.Count)</button>
+    </div>
+
+    @if (tab == 0)
+    {
+        <div class="constructor">
+            <div class="blocks-pane">
+                <ol class="block-list">
+                    @for (var i = 0; i < pg.Blocks.Count; i++)
+                    {
+                        var index = i;
+                        var b = pg.Blocks[index];
+                        var bt = BlockTypes.Find(b.Type);
+                        <li class="block-item @(b.Id == selectedId ? "on" : null) @(b.IsVisible ? null : "hidden-block")" @key="b.Id">
+                            <button type="button" class="block-pick" @onclick="() => Select(b.Id)">
+                                <span class="block-icon">@Icons.Svg(bt?.Icon ?? "layers", 16)</span>
+                                <span class="block-text">
+                                    <strong>@(bt?.Title ?? b.Type)</strong>
+                                    <small>@BlockCaption(b)</small>
+                                </span>
+                                @if (!b.IsVisible) { <span class="tag gray">скрыт</span> }
+                            </button>
+                            <span class="block-tools">
+                                <button type="button" title="Выше" disabled="@(index == 0)" @onclick="() => Move(b.Id, index - 1)">↑</button>
+                                <button type="button" title="Ниже" disabled="@(index == pg.Blocks.Count - 1)" @onclick="() => Move(b.Id, index + 1)">↓</button>
+                                <button type="button" title="@(b.IsVisible ? "Скрыть" : "Показать")" @onclick="() => ToggleVisible(b)">@(b.IsVisible ? "◉" : "○")</button>
+                                <button type="button" title="Дублировать" @onclick="() => Duplicate(b.Id)">⧉</button>
+                                <button type="button" title="Удалить" class="danger" @onclick="() => Delete(b)">✕</button>
+                            </span>
+                        </li>
+                    }
+                </ol>
+                <button type="button" class="btn-add wide" @onclick="() => palette = true">+ Добавить блок</button>
+            </div>
+
+            <div class="form-pane">
+                @if (selected is not null && selectedType is not null)
+                {
+                    <div class="form-head">
+                        <strong>@selectedType.Title</strong>
+                        <span class="muted small">@selectedType.Description</span>
+                    </div>
+                    <div class="block-common">
+                        <label>
+                            Фон
+                            <select value="@selected.Style" @onchange="e => { selected = selected with { Style = e.Value?.ToString() ?? string.Empty }; ScheduleSave(); }">
+                                @foreach (var (key, title) in BlockTypes.Styles)
+                                {
+                                    <option value="@key">@title</option>
+                                }
+                            </select>
+                        </label>
+                        <label>
+                            Якорь для меню
+                            <input class="mono" value="@selected.Anchor" placeholder="services" @onchange="e => { selected = selected with { Anchor = PageService.NormalizeAnchor(e.Value?.ToString()) }; ScheduleSave(); }" />
+                        </label>
+                    </div>
+                    @if (!string.IsNullOrEmpty(selected.Anchor))
+                    {
+                        <p class="hint">Ссылка на этот блок: <code>@(pg.Path == "/" ? "" : pg.Path)#@selected.Anchor</code> (с других страниц) или <code>#@selected.Anchor</code> (с этой).</p>
+                    }
+                    <ObjectEditor Value="selected.Settings" OnChange="ScheduleSave" @key="selected.Id" />
+                }
+                else
+                {
+                    <p class="muted">Выберите блок слева или кликните по нему в предпросмотре.</p>
+                }
+            </div>
+
+            <div class="preview-pane">
+                <div class="preview-bar">
+                    <span>Предпросмотр черновика</span>
+                    <span class="preview-sizes">
+                        <button type="button" class="@(previewWidth == 0 ? "on" : null)" @onclick="() => previewWidth = 0">Компьютер</button>
+                        <button type="button" class="@(previewWidth == 390 ? "on" : null)" @onclick="() => previewWidth = 390">Телефон</button>
+                    </span>
+                    <a href="@PreviewUrl" target="_blank">Открыть ↗</a>
+                </div>
+                <div class="preview-frame-wrap">
+                    <iframe id="preview" src="@PreviewUrl" title="Предпросмотр" data-width="@previewWidth"></iframe>
+                </div>
+            </div>
+        </div>
+    }
+    else if (tab == 1)
+    {
+        <div class="panel narrow-panel">
+            <div class="form-grid">
+                <label>Заголовок (вкладка браузера, поиск) <input @bind="propTitle" /></label>
+                <label>Адрес <input class="mono" @bind="propPath" disabled="@(pg.Path == "/")" /></label>
+            </div>
+            <label class="block-label">Описание для поисковиков <textarea rows="3" @bind="propDescription" maxlength="500"></textarea></label>
+            <label class="check-row"><input type="checkbox" @bind="propPublished" disabled="@(pg.Path == "/")" /> <span>Страница опубликована (снятая страница отвечает «не найдено»)</span></label>
+            <h3>Шапка этой страницы</h3>
+            <ObjectEditor Value="propOptions" />
+            <div class="actions">
+                <button type="button" class="btn-primary" @onclick="SaveProps">Сохранить свойства</button>
+                @if (pg.Path != "/")
+                {
+                    <button type="button" class="danger-btn" @onclick="DeletePage">Удалить страницу…</button>
+                }
+            </div>
+            <p class="hint">Свойства действуют сразу, без публикации.</p>
+        </div>
+    }
+    else
+    {
+        <div class="panel">
+            <p class="muted">Каждая публикация сохраняется. Любую версию можно открыть и вернуть в черновик — затем проверить и опубликовать.</p>
+            <table class="tbl">
+                <thead><tr><th>Версия</th><th>Кто</th><th>Пометка</th><th>Блоков</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var v in pg.Versions)
+                    {
+                        <tr>
+                            <td>@SiteTime.Format(v.PublishedAt ?? v.CreatedAt) @if (v.Status == PageVersionStatus.Published) { <span class="tag ok">на сайте</span> }</td>
+                            <td>@v.PublishedBy</td>
+                            <td class="muted small">@v.Note</td>
+                            <td>@v.BlockCount</td>
+                            <td class="row-actions">
+                                <a class="btn-sm ghost" href="/admin/preview/@v.Id" target="_blank">Посмотреть</a>
+                                <button type="button" class="btn-sm" @onclick="() => Restore(v.Id)">Вернуть в черновик</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (palette)
+    {
+        <div class="modal-back" @onclick="() => palette = false"></div>
+        <div class="modal" role="dialog" aria-label="Добавить блок">
+            <div class="modal-head"><strong>Добавить блок @(selectedId is not null ? "после выбранного" : "в конец")</strong><button type="button" class="ghost" @onclick="() => palette = false">✕</button></div>
+            <div class="modal-body palette">
+                @foreach (var t in BlockTypes.List)
+                {
+                    <button type="button" class="palette-item" @onclick="() => Add(t.Key)">
+                        <span class="block-icon">@Icons.Svg(t.Icon, 18)</span>
+                        <span><strong>@t.Title</strong><small>@t.Description</small></span>
+                    </button>
+                }
+            </div>
+        </div>
+    }
+
+    @if (confirmText is not null)
+    {
+        <div class="modal-back"></div>
+        <div class="modal small-modal" role="alertdialog">
+            <div class="modal-body">
+                <p>@confirmText</p>
+                <div class="actions">
+                    <button type="button" class="danger-btn" @onclick="ConfirmYes">Да</button>
+                    <button type="button" class="ghost" @onclick="() => { confirmText = null; confirmAction = null; }">Отмена</button>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private PageForEdit? pg;
+    private bool notFound;
+    private int tab;
+    private int? selectedId;
+    private EditBlock? selected;
+    private BlockType? selectedType;
+    private bool palette;
+    private int previewWidth;
+    private int previewVersion;
+    private string saveState = "";
+    private CancellationTokenSource? saveCts;
+    private string? confirmText;
+    private Func<Task>? confirmAction;
+    private DotNetObjectReference<PageEdit>? selfRef;
+
+    private string propTitle = "", propPath = "", propDescription = "";
+    private bool propPublished;
+    private PageOptions propOptions = new();
+
+    private string PreviewUrl => pg is null ? "about:blank" : $"/admin/preview/{pg.DraftId}?v={previewVersion}" + (selectedId is int s ? $"#b{s}" : "");
+
+    protected override async Task LoadAsync() => await Reload();
+
+    private async Task Reload(bool keepSelection = true)
+    {
+        pg = await Pages.GetForEditAsync(Id);
+        notFound = pg is null;
+        if (pg is null) return;
+        propTitle = pg.Title;
+        propPath = pg.Path;
+        propDescription = pg.Description;
+        propPublished = pg.IsPublished;
+        propOptions = pg.Options;
+        if (!keepSelection || pg.Blocks.All(b => b.Id != selectedId)) selectedId = pg.Blocks.FirstOrDefault()?.Id;
+        SelectCurrent();
+        previewVersion++;
+    }
+
+    private void SelectCurrent()
+    {
+        selected = pg?.Blocks.FirstOrDefault(b => b.Id == selectedId);
+        selectedType = selected is null ? null : BlockTypes.Find(selected.Type);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (pg is not null && selfRef is null)
+        {
+            selfRef = DotNetObjectReference.Create(this);
+            try { await JS.InvokeVoidAsync("adminPreview.listen", selfRef); } catch (JSException) { }
+        }
+    }
+
+    /// <summary>Клик по блоку в предпросмотре (см. wwwroot/js/admin.js).</summary>
+    [JSInvokable]
+    public async Task SelectFromPreview(int blockId)
+    {
+        if (pg?.Blocks.Any(b => b.Id == blockId) != true) return;
+        await FlushSave();
+        selectedId = blockId;
+        SelectCurrent();
+        StateHasChanged();
+    }
+
+    private async Task Select(int blockId)
+    {
+        await FlushSave();
+        selectedId = blockId;
+        SelectCurrent();
+        try { await JS.InvokeVoidAsync("adminPreview.scrollTo", blockId); } catch (JSException) { }
+    }
+
+    private static string BlockCaption(EditBlock b)
+    {
+        var cap = FieldMeta.Caption(b.Settings);
+        return MiniMarkup.Plain(cap);
+    }
+
+    // Автосохранение: через 0,6 с после последней правки. Перед сменой блока и публикацией — сразу.
+    private void ScheduleSave()
+    {
+        saveCts?.Cancel();
+        saveCts = new CancellationTokenSource();
+        var token = saveCts.Token;
+        saveState = "есть изменения…";
+        _ = Task.Run(async () =>
+        {
+            try { await Task.Delay(600, token); }
+            catch (TaskCanceledException) { return; }
+            await InvokeAsync(async () => { await SaveNow(); StateHasChanged(); });
+        });
+    }
+
+    private async Task FlushSave()
+    {
+        if (saveCts is null) return;
+        saveCts.Cancel();
+        saveCts = null;
+        await SaveNow();
+    }
+
+    private async Task SaveNow()
+    {
+        saveCts = null;
+        if (selected is null || pg is null) return;
+        await Run(async () =>
+        {
+            saveState = "сохраняю…";
+            await Pages.SaveBlockAsync(selected.Id, selected.Settings, selected.Style, selected.Anchor, selected.IsVisible);
+            var blocks = pg.Blocks.Select(b => b.Id == selected.Id ? selected : b).ToList();
+            pg = pg with { Blocks = blocks, HasChanges = true };
+            saveState = "сохранено в черновик";
+            try { await JS.InvokeVoidAsync("adminPreview.reload", selected.Id); } catch (JSException) { previewVersion++; }
+        });
+    }
+
+    private Task Move(int blockId, int index) => Run(async () => { await FlushSave(); await Pages.MoveBlockAsync(blockId, index); await Reload(); });
+
+    private Task ToggleVisible(EditBlock b) => Run(async () => { await FlushSave(); await Pages.SetVisibleAsync(b.Id, !b.IsVisible); await Reload(); });
+
+    private Task Duplicate(int blockId) => Run(async () =>
+    {
+        await FlushSave();
+        selectedId = await Pages.DuplicateBlockAsync(blockId);
+        await Reload();
+    });
+
+    private void Delete(EditBlock b)
+    {
+        confirmText = $"Удалить блок «{BlockTypes.Find(b.Type)?.Title}»? Он исчезнет из черновика; на сайте — после публикации. Вернуть можно из истории версий.";
+        confirmAction = () => Run(async () => { await FlushSave(); await Pages.DeleteBlockAsync(b.Id); await Reload(); });
+    }
+
+    private Task Add(string type) => Run(async () =>
+    {
+        await FlushSave();
+        palette = false;
+        var position = selectedId is int s ? pg!.Blocks.ToList().FindIndex(b => b.Id == s) + 1 : pg!.Blocks.Count;
+        selectedId = await Pages.AddBlockAsync(pg.DraftId, type, position);
+        await Reload();
+    });
+
+    private Task Publish() => Run(async () =>
+    {
+        await FlushSave();
+        await Pages.PublishAsync(Id, UserName);
+        await Reload();
+    }, "Опубликовано — посетители уже видят новую версию.");
+
+    private void Discard()
+    {
+        confirmText = "Отменить все неопубликованные правки этой страницы? Черновик вернётся к опубликованной версии.";
+        confirmAction = () => Run(async () => { saveCts?.Cancel(); await Pages.DiscardDraftAsync(Id); await Reload(keepSelection: false); }, "Правки отменены.");
+    }
+
+    private Task Restore(int versionId) => Run(async () =>
+    {
+        await Pages.RestoreToDraftAsync(versionId);
+        tab = 0;
+        await Reload(keepSelection: false);
+    }, "Версия возвращена в черновик. Проверьте и нажмите «Опубликовать».");
+
+    private Task SaveProps() => Run(async () =>
+    {
+        await Pages.UpdatePropsAsync(Id, propPath.Trim(), propTitle, propDescription, propPublished, propOptions);
+        await Reload();
+    }, "Свойства сохранены.");
+
+    private void DeletePage()
+    {
+        confirmText = $"Удалить страницу «{pg!.Title}» со всеми версиями? Это нельзя отменить (но её можно восстановить из сохранённой вёрстки).";
+        confirmAction = () => Run(async () => { await Pages.DeleteAsync(Id); Nav.NavigateTo("/admin/pages"); });
+    }
+
+    private async Task ConfirmYes()
+    {
+        var action = confirmAction;
+        confirmText = null;
+        confirmAction = null;
+        if (action is not null) await action();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (saveCts is not null)
+        {
+            saveCts.Cancel();
+            try { await SaveNow(); } catch { /* соединение уже закрыто */ }
+        }
+        selfRef?.Dispose();
+    }
+}

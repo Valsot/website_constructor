@@ -1,0 +1,55 @@
+@{
+    var visible = Settings.VisibleCount <= 0 ? Settings.Items.Count : Math.Min(Settings.VisibleCount, Settings.Items.Count);
+    var hidden = Settings.Items.Count - visible;
+}
+<div class="container">
+    <SectionHead Title="@Settings.Title" Subtitle="@Settings.Subtitle" />
+    <div class="grid grid-3 services" data-more-list>
+        @for (var i = 0; i < Settings.Items.Count; i++)
+        {
+            var item = Settings.Items[i];
+            <article class="card service-card @(item.Highlight ? "highlight" : null) reveal" hidden="@(i >= visible)" data-more-item="@(i >= visible ? "1" : null)">
+                @if (item.Highlight && !string.IsNullOrWhiteSpace(item.HighlightText))
+                {
+                    <span class="card-flag">@item.HighlightText</span>
+                }
+                <span class="icon-tile">@Icons.Svg(item.Icon, 22)</span>
+                <h3 class="h3">@item.Title</h3>
+                <p class="muted">@item.Text</p>
+                <div class="service-foot">
+                    @if (!string.IsNullOrWhiteSpace(item.Term))
+                    {
+                        <span class="term">@item.Term</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(item.Price))
+                    {
+                        <span class="price">@item.Price</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(item.LinkText) && !string.IsNullOrWhiteSpace(item.Link))
+                    {
+                        <SiteLink Href="@item.Link" Class="text-link">@item.LinkText @Icons.Svg("arrow-right", 16)</SiteLink>
+                    }
+                </div>
+            </article>
+        }
+    </div>
+    @if (hidden > 0)
+    {
+        <div class="center-row">
+            <button type="button" class="btn btn-outline" data-more-button>
+                <span>Показать ещё @hidden @ServiceWord(hidden)</span>@Icons.Svg("chevron-down", 16)
+            </button>
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(Settings.Note))
+    {
+        <p class="note center">@Settings.Note</p>
+    }
+</div>
+
+@code {
+    [Parameter] public ServicesBlock Settings { get; set; } = new();
+
+    private static string ServiceWord(int n) =>
+        n % 10 == 1 && n % 100 != 11 ? "услугу" : n % 10 is >= 2 and <= 4 && (n % 100 < 12 || n % 100 > 14) ? "услуги" : "услуг";
+}

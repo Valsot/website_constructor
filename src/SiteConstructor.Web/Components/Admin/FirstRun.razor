@@ -1,0 +1,58 @@
+@page "/admin/first-run"
+@layout AdminBareLayout
+@using Microsoft.AspNetCore.Authentication
+@inject EditorAccounts Accounts
+@inject NavigationManager Nav
+
+<PageTitle>Первый запуск</PageTitle>
+<div class="login-card">
+    <h1>Создайте администратора</h1>
+    <p class="muted">Редакторов ещё нет. Первая учётная запись создаётся здесь, остальных добавите в разделе «Редакторы».</p>
+    <EditForm Model="Input" FormName="first" OnValidSubmit="Submit" method="post">
+        <label>Логин <InputText @bind-Value="Input.Login" autocomplete="username" /></label>
+        <label>Имя (как подписывать правки) <InputText @bind-Value="Input.Name" /></label>
+        <label>Пароль (не короче @EditorAccounts.MinPasswordLength символов) <InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" /></label>
+        @if (error is not null)
+        {
+            <p class="warn">@error</p>
+        }
+        <button type="submit" class="btn-primary">Создать и войти</button>
+    </EditForm>
+</div>
+
+@code {
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+    [SupplyParameterFromForm] public FirstInput Input { get; set; } = new();
+    private string? error;
+
+    public sealed class FirstInput
+    {
+        public string Login { get; set; } = "admin";
+        public string Name { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await Accounts.AnyAsync()) Nav.NavigateTo(AdminAuth.LoginPath);
+    }
+
+    private async Task Submit()
+    {
+        try
+        {
+            if (await Accounts.CreateFirstAsync(Input.Login, Input.Name, Input.Password) is null)
+            {
+                Nav.NavigateTo(AdminAuth.LoginPath);
+                return;
+            }
+            var editor = await Accounts.CheckAsync(Input.Login, Input.Password);
+            await HttpContext.SignInAsync(AdminAuth.Scheme, EditorAccounts.Principal(editor!));
+            Nav.NavigateTo("/admin", forceLoad: true);
+        }
+        catch (ArgumentException ex)
+        {
+            error = ex.Message;
+        }
+    }
+}

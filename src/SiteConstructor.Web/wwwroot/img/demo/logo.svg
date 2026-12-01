@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 56" width="64" height="56">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b21b6"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs>
+  <circle cx="26" cy="22" r="17" fill="none" stroke="url(#g)" stroke-width="3"/>
+  <path d="M38.5 34.5 54 50" stroke="url(#g)" stroke-width="5" stroke-linecap="round"/>
+  <path d="M15 27l7-7 5 5 9-10" fill="none" stroke="#5b21b6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="26" y="54" text-anchor="middle" font-family="Arial, sans-serif" font-size="6.2" font-weight="700" letter-spacing=".6" fill="#3b1585">ВЕКТОР·АУДИТ</text>
+</svg>

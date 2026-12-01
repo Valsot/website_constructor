@@ -1,0 +1,23 @@
+@page "/admin/preview/article/{ArticleId:int}"
+@layout EmptyLayout
+@inject SiteStore Store
+@inject NavigationManager Nav
+
+@if (article is not null)
+{
+    <SiteShell Title="@("Предпросмотр: " + article.Title)" NoIndex="true">
+        <Banner><div class="preview-banner">Предпросмотр статьи</div></Banner>
+        <ChildContent><ArticleBody Article="article" /></ChildContent>
+    </SiteShell>
+}
+
+@code {
+    [Parameter] public int ArticleId { get; set; }
+    private ArticleView? article;
+
+    protected override async Task OnInitializedAsync()
+    {
+        article = await Store.ArticleForPreviewAsync(ArticleId);
+        if (article is null) Nav.NotFound();
+    }
+}

@@ -1,0 +1,11 @@
+<div class="container narrow">
+    @if (!string.IsNullOrWhiteSpace(Settings.Title))
+    {
+        <h2 class="h2 reveal">@MiniMarkup.Heading(Settings.Title)</h2>
+    }
+    <div class="prose reveal">@MiniMarkup.ToMarkup(Settings.Body)</div>
+</div>
+
+@code {
+    [Parameter] public TextBlock Settings { get; set; } = new();
+}

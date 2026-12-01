@@ -1,0 +1,44 @@
+@inject MediaLibrary Media
+<div class="upload">
+    <label class="upload-btn">
+        <InputFile OnChange="Upload" accept="image/jpeg,image/png,image/webp,image/gif" multiple />
+        <span>@(busy ? "Загружаю…" : "Загрузить с компьютера")</span>
+    </label>
+    <span class="hint">JPEG, PNG, WebP или GIF до @(MediaLibrary.MaxBytes / 1024 / 1024) МБ</span>
+    @if (error is not null)
+    {
+        <p class="warn">@error</p>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback<int> OnUploaded { get; set; }
+    private bool busy;
+    private string? error;
+
+    private async Task Upload(InputFileChangeEventArgs e)
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            foreach (var file in e.GetMultipleFiles(20))
+            {
+                if (file.Size > MediaLibrary.MaxBytes)
+                {
+                    error = $"«{file.Name}» больше {MediaLibrary.MaxBytes / 1024 / 1024} МБ.";
+                    continue;
+                }
+                using var ms = new MemoryStream();
+                await file.OpenReadStream(MediaLibrary.MaxBytes).CopyToAsync(ms);
+                var (id, err) = await Media.SaveAsync(file.Name, ms.ToArray());
+                if (err is not null) error = $"«{file.Name}»: {err}";
+                else await OnUploaded.InvokeAsync(id!.Value);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

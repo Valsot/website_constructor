@@ -1,0 +1,94 @@
+@page "/ustanovka"
+@layout AdminBareLayout
+@using Npgsql
+@inject DbConnectionStore Store
+@inject IDbContextFactory<SiteDbContext> DbFactory
+@inject SiteSeeder Seeder
+@inject SiteCache Cache
+@inject ILogger<Setup> Logger
+@inject NavigationManager Nav
+
+<PageTitle>Подключение к базе данных</PageTitle>
+<div class="login-card wide-card">
+    <h1>Подключение к базе данных</h1>
+    @if (!allowed)
+    {
+        <p class="warn">Эта страница открывается только на сервере сайта (по адресу localhost). Обычно базу подключает установщик.</p>
+    }
+    else if (Store.IsFromConfiguration)
+    {
+        <p>Подключение задано в настройках программы (переменная окружения <code>ConnectionStrings__Site</code> или appsettings): <code>@Store.Describe()</code>.</p>
+        <p>Состояние: <strong>@StateText</strong>@if (Store.LastError is not null) {<span> — @Store.LastError</span>}</p>
+    }
+    else
+    {
+        <p class="muted">Сайт хранит всё содержимое в PostgreSQL. Укажите сервер и учётную запись: если базы с таким именем нет, она будет создана
+            (у учётной записи должно быть право CREATEDB), таблицы создадутся, и сайт наполнится исходной вёрсткой.
+            Подключение сохраняется в папке <code>config</code> сайта и при переустановке не теряется.</p>
+        <p>Сейчас: <code>@Store.Describe()</code> — <strong>@StateText</strong>@if (Store.LastError is not null) {<span class="warn"> @Store.LastError</span>}</p>
+        <EditForm Model="Input" FormName="db" OnValidSubmit="Submit" method="post">
+            <div class="form-grid">
+                <label>Сервер <InputText @bind-Value="Input.Host" /></label>
+                <label>Порт <InputNumber @bind-Value="Input.Port" /></label>
+                <label>База <InputText @bind-Value="Input.Database" /></label>
+                <label>Пользователь <InputText @bind-Value="Input.User" /></label>
+                <label>Пароль <InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" /></label>
+            </div>
+            @if (error is not null)
+            {
+                <p class="warn">@error</p>
+            }
+            <button type="submit" class="btn-primary">Проверить и подключить</button>
+        </EditForm>
+    }
+    @if (Store.State == DbState.Ready)
+    {
+        <p class="alert ok">База готова. <a href="/">Открыть сайт</a> · <a href="/admin">Админка</a></p>
+    }
+</div>
+
+@code {
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+    [SupplyParameterFromForm] public DbInput Input { get; set; } = new();
+    private bool allowed;
+    private string? error;
+
+    public sealed class DbInput
+    {
+        public string Host { get; set; } = "localhost";
+        public int Port { get; set; } = 5432;
+        public string Database { get; set; } = "site";
+        public string User { get; set; } = "postgres";
+        public string Password { get; set; } = "";
+    }
+
+    private string StateText => Store.State switch
+    {
+        DbState.Ready => "подключено",
+        DbState.Connecting => "подключаюсь…",
+        DbState.Failed => "ошибка",
+        _ => "не задано",
+    };
+
+    protected override void OnInitialized() => allowed = SetupAccess.IsLocal(HttpContext);
+
+    private async Task Submit()
+    {
+        if (!allowed || Store.IsFromConfiguration) return;
+        var cs = DbConnectionStore.Build(Input.Host.Trim(), Input.Port, Input.Database.Trim(), Input.User.Trim(), Input.Password);
+        try
+        {
+            await DbBootstrap.EnsureDatabaseExistsAsync(cs, HttpContext.RequestAborted);
+            Store.Save(cs);
+            await DbBootstrap.MigrateAndSeedAsync(DbFactory, Seeder, Logger, HttpContext.RequestAborted);
+            Cache.Invalidate();
+            Store.State = DbState.Ready;
+            Store.LastError = null;
+            Nav.NavigateTo("/admin/first-run", forceLoad: true);
+        }
+        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or ArgumentException)
+        {
+            error = "Не удалось подключиться: " + ex.Message;
+        }
+    }
+}
