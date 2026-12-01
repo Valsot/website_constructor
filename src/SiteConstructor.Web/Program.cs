@@ -15,7 +15,12 @@ using SiteConstructor.Web.Site;
 
 // Команды обслуживания (их вызывает установщик и CI): migrate, reset-password, apply-layout, export. См. Cli.cs.
 var command = Cli.Parse(args);
-var builder = WebApplication.CreateBuilder(command?.RemainingArgs ?? args);
+// Корень содержимого (папка с wwwroot): текущая папка, а если в ней нет wwwroot — папка программы.
+// Так установленный сайт и его команды работают, откуда бы их ни запустили.
+var builderArgs = command?.RemainingArgs ?? args;
+var contentRoot = Directory.Exists(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot")) || !Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot"))
+    ? null : AppContext.BaseDirectory;
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = builderArgs, ContentRootPath = contentRoot });
 
 // Служба Windows «SiteConstructor» или служба systemd — по тому, как запущен процесс (установщик настраивает).
 builder.Host.UseWindowsService(o => o.ServiceName = "SiteConstructor");

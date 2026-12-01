@@ -153,7 +153,12 @@ public static partial class Cli
             {
                 if (!done.Add(asset)) continue;
                 var resp = await http.GetAsync(asset);
-                if (!resp.IsSuccessStatusCode) { Console.WriteLine($"  пропущено {asset}: {(int)resp.StatusCode}"); continue; }
+                if (!resp.IsSuccessStatusCode)
+                {
+                    // Без стилей, скриптов или картинок копия бесполезна — останавливаемся, чтобы проверка это поймала.
+                    Console.Error.WriteLine($"ОШИБКА экспорта: {asset} — {(int)resp.StatusCode}. Запускайте из папки проекта или установленного сайта (там, где wwwroot).");
+                    return 5;
+                }
                 var bytes = await resp.Content.ReadAsByteArrayAsync();
                 var target = asset;
                 if (asset.StartsWith("/media/"))
