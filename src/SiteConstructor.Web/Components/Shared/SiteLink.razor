@@ -1,0 +1,18 @@
+@* Ссылка с проверкой адреса (только безопасные схемы) и target=_blank для внешних. *@
+<a href="@url" class="@Class" target="@(external ? "_blank" : null)" rel="@(external ? "noopener" : null)" @attributes="Attributes">@ChildContent</a>
+
+@code {
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Attributes { get; set; }
+
+    private string url = "#";
+    private bool external;
+
+    protected override void OnParametersSet()
+    {
+        url = MiniMarkup.SafeUrl(Href);
+        external = MiniMarkup.IsExternal(url) || url.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+    }
+}

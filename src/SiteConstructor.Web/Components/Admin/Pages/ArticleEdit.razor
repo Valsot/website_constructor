@@ -1,0 +1,78 @@
+@page "/admin/articles/{Id:int}"
+@rendermode InteractiveServer
+@inherits AdminBase
+@inject ArticleService Articles
+@inject NavigationManager Nav
+@inject TimeProvider Clock
+
+<PageTitle>@(Id == 0 ? "Новая статья" : model.Title) — админка</PageTitle>
+<a href="/admin/articles" class="back">← Статьи</a>
+<div class="page-head">
+    <h1>@(Id == 0 ? "Новая статья" : "Статья")</h1>
+    @if (Id != 0)
+    {
+        <a class="btn-sm ghost" href="/admin/preview/article/@Id" target="_blank">Предпросмотр ↗</a>
+    }
+</div>
+<Alerts Message="@Message" Error="@Error" />
+
+<div class="panel">
+    <label class="block-label">Заголовок <input @bind="model.Title" @bind:event="oninput" @bind:after="SuggestSlug" /></label>
+    <div class="form-grid">
+        <label>Адрес (после /articles/) <input class="mono" @bind="model.Slug" @bind:after="() => slugTouched = true" /></label>
+        <label>Дата публикации <input type="date" @bind="model.PublishedOn" /></label>
+        <label>Время чтения, минут <input type="number" class="num" min="1" max="120" @bind="model.ReadMinutes" /></label>
+    </div>
+    <label class="block-label">Анонс (в списке статей) <textarea rows="3" maxlength="1000" @bind="model.Excerpt"></textarea></label>
+    <label class="block-label">Врезка (выделенный абзац под картинкой) <textarea rows="3" maxlength="2000" @bind="model.Lead"></textarea></label>
+    <div class="block-label">Картинка-обложка <ImageField Value="@model.CoverImage" ValueChanged="v => model.CoverImage = v" /></div>
+    <label class="block-label">Текст статьи <textarea rows="18" class="mono" @bind="model.Body"></textarea></label>
+    <MarkupHelp />
+    <label class="block-label">Описание для поисковиков (если пусто — анонс) <textarea rows="2" maxlength="500" @bind="model.SeoDescription"></textarea></label>
+    <label class="check-row"><input type="checkbox" @bind="model.IsPublished" /> <span>Опубликована (видна на сайте)</span></label>
+    <div class="actions">
+        <button type="button" class="btn-primary" @onclick="Save">Сохранить</button>
+        @if (Id != 0)
+        {
+            <button type="button" class="danger-btn" @onclick="() => confirmDelete = true">Удалить</button>
+        }
+    </div>
+    @if (confirmDelete)
+    {
+        <p class="alert err">Удалить статью безвозвратно? <button type="button" class="danger-btn" @onclick="Delete">Да, удалить</button> <button type="button" class="ghost" @onclick="() => confirmDelete = false">Отмена</button></p>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private Article model = new();
+    private bool slugTouched, confirmDelete;
+
+    protected override async Task LoadAsync()
+    {
+        if (Id == 0)
+        {
+            model = new Article { PublishedOn = SiteTime.TodayMoscow(Clock), ReadMinutes = 5 };
+            return;
+        }
+        model = await Articles.GetAsync(Id) ?? new Article();
+        slugTouched = true;
+    }
+
+    private void SuggestSlug()
+    {
+        if (!slugTouched) model.Slug = ArticleService.Slugify(model.Title);
+    }
+
+    private Task Save() => Run(async () =>
+    {
+        var id = await Articles.SaveAsync(model);
+        if (Id == 0) Nav.NavigateTo($"/admin/articles/{id}");
+    }, "Статья сохранена.");
+
+    private Task Delete() => Run(async () =>
+    {
+        await Articles.DeleteAsync(Id);
+        Nav.NavigateTo("/admin/articles");
+    });
+}

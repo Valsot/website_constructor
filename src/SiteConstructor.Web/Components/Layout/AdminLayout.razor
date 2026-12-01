@@ -1,0 +1,43 @@
+@inherits LayoutComponentBase
+@inject LeadService Leads
+
+<div class="adm">
+    <aside class="adm-side">
+        <a class="adm-brand" href="/admin">Конструктор<span>сайта</span></a>
+        <nav>
+            <NavLink href="/admin" Match="NavLinkMatch.All">Обзор</NavLink>
+            <NavLink href="/admin/pages">Страницы</NavLink>
+            <NavLink href="/admin/articles">Статьи</NavLink>
+            <NavLink href="/admin/leads">Заявки @if (newLeads > 0) { <b class="badge">@newLeads</b> }</NavLink>
+            <NavLink href="/admin/media">Медиатека</NavLink>
+            <span class="adm-sep">Сайт</span>
+            <NavLink href="/admin/settings">Контакты и меню</NavLink>
+            <NavLink href="/admin/theme">Оформление</NavLink>
+            <NavLink href="/admin/layouts">Вёрстки</NavLink>
+            <NavLink href="/admin/editors">Редакторы</NavLink>
+        </nav>
+        <div class="adm-user">
+            <span>@user</span>
+            <a href="/" target="_blank">Открыть сайт ↗</a>
+            <form method="post" action="@AdminAuth.LogoutPath">
+                <AntiforgeryToken />
+                <button type="submit" class="link">Выйти</button>
+            </form>
+        </div>
+    </aside>
+    <main class="adm-main">
+        @Body
+    </main>
+</div>
+
+@code {
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
+    private string? user;
+    private int newLeads;
+
+    protected override async Task OnInitializedAsync()
+    {
+        user = HttpContext?.User.Identity?.Name;
+        try { newLeads = await Leads.CountNewAsync(); } catch { newLeads = 0; }
+    }
+}

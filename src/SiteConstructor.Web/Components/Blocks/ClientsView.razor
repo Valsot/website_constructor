@@ -1,0 +1,25 @@
+@if (!string.IsNullOrWhiteSpace(Settings.Title))
+{
+    <p class="caps label center">@Settings.Title</p>
+}
+<div class="marquee" aria-label="@Settings.Title">
+    <div class="marquee-track">
+        @* Список дважды — для бесконечной прокрутки; вторая копия скрыта от экранного диктора. *@
+        <ul>
+            @foreach (var c in Settings.Items)
+            {
+                <li class="chip">@c</li>
+            }
+        </ul>
+        <ul aria-hidden="true">
+            @foreach (var c in Settings.Items)
+            {
+                <li class="chip">@c</li>
+            }
+        </ul>
+    </div>
+</div>
+
+@code {
+    [Parameter] public ClientsBlock Settings { get; set; } = new();
+}

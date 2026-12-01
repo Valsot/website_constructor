@@ -1,0 +1,44 @@
+<div class="container container-md">
+    <div class="reviews-head">
+        <p class="caps label accent">@Settings.Title</p>
+        <span class="line"></span>
+        <div class="slider-nav">
+            <button type="button" class="round-btn" aria-label="Предыдущий отзыв" data-slide="-1">@Icons.Svg("chevron-left", 18)</button>
+            <button type="button" class="round-btn" aria-label="Следующий отзыв" data-slide="1">@Icons.Svg("chevron-right", 18)</button>
+        </div>
+    </div>
+</div>
+<div class="reviews" data-slider>
+    <div class="reviews-track" data-track>
+        @foreach (var r in Settings.Items)
+        {
+            <article class="review">
+                <span class="review-mark">@Icons.Svg("quote", 16)</span>
+                <p class="review-text">«@r.Text»</p>
+                <div class="review-foot">
+                    <strong>@r.Author</strong>
+                    <span>@r.Position</span>
+                    @if (!string.IsNullOrWhiteSpace(r.Link) && !string.IsNullOrWhiteSpace(Settings.LinkText))
+                    {
+                        <SiteLink Href="@r.Link" Class="text-link">@Settings.LinkText @Icons.Svg("arrow-up-right", 14)</SiteLink>
+                    }
+                </div>
+            </article>
+        }
+    </div>
+</div>
+<div class="container container-md">
+    <div class="slider-foot">
+        <span class="dots" data-dots>
+            @for (var i = 0; i < Settings.Items.Count; i++)
+            {
+                <i class="@(i == 0 ? "on" : null)"></i>
+            }
+        </span>
+        <span>@Settings.Footnote</span>
+    </div>
+</div>
+
+@code {
+    [Parameter] public ReviewsBlock Settings { get; set; } = new();
+}

@@ -1,0 +1,53 @@
+@page "/admin/media"
+@rendermode InteractiveServer
+@inherits AdminBase
+@inject MediaLibrary Media
+
+<PageTitle>Медиатека — админка</PageTitle>
+<h1>Медиатека</h1>
+<p class="muted">Картинки хранятся в базе данных и попадают в резервные копии и файлы вёрсток. Одинаковый файл дважды не сохраняется.</p>
+<Alerts Message="@Message" Error="@Error" />
+<MediaUpload OnUploaded="Uploaded" />
+<div class="media-list">
+    @foreach (var m in rows)
+    {
+        <div class="media-card">
+            <a href="/media/@m.Id" target="_blank"><img src="/media/@m.Id" alt="@m.Alt" loading="lazy" /></a>
+            <div class="media-info">
+                <strong title="@m.FileName">@m.FileName</strong>
+                <span class="muted small">@(m.Width)×@(m.Height) · @(m.Size / 1024) КБ</span>
+                <code class="small">/media/@m.Id</code>
+                <input value="@m.Alt" placeholder="Описание (alt)" @onchange="e => SaveAlt(m.Id, e.Value?.ToString() ?? string.Empty)" />
+                <div class="row-actions">
+                    <button type="button" class="btn-sm ghost" @onclick="() => ShowUsages(m.Id)">Где используется</button>
+                    <button type="button" class="btn-sm danger" @onclick="() => Delete(m.Id)">Удалить</button>
+                </div>
+                @if (usages.TryGetValue(m.Id, out var u))
+                {
+                    <p class="small">@(u.Count == 0 ? "Нигде не используется." : string.Join("; ", u))</p>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<MediaRow> rows = [];
+    private readonly Dictionary<int, List<string>> usages = [];
+
+    protected override async Task LoadAsync() => rows = await Media.ListAsync();
+
+    private async Task Uploaded(int id) { await LoadAsync(); Message = "Загружено."; }
+
+    private Task SaveAlt(int id, string alt) => Run(() => Media.UpdateAltAsync(id, alt), "Описание сохранено.");
+
+    private async Task ShowUsages(int id) => usages[id] = await Media.UsagesAsync(id);
+
+    private Task Delete(int id) => Run(async () =>
+    {
+        var used = await Media.UsagesAsync(id);
+        if (used.Count > 0) throw new InvalidOperationException("Картинка используется: " + string.Join("; ", used) + ". Сначала замените её там.");
+        await Media.DeleteAsync(id);
+        await LoadAsync();
+    }, "Картинка удалена.");
+}

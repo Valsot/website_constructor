@@ -1,0 +1,149 @@
+@{
+    var s = Settings;
+    var phone = Look?.Settings.Phone;
+}
+<div class="hero-glow" aria-hidden="true"></div>
+<div class="container hero hero-@s.Variant.ToString().ToLowerInvariant()">
+    <div class="hero-text">
+        @if (!string.IsNullOrWhiteSpace(s.Badge))
+        {
+            <span class="pill reveal">
+                @if (s.Variant == HeroVariant.Facts)
+                {
+                    @Icons.Svg("shield-check", 14)
+                }
+                else
+                {
+                    <span class="pill-dot"></span>
+                }
+                @s.Badge
+            </span>
+        }
+        <h1 class="h1 reveal">@MiniMarkup.Heading(s.Title)</h1>
+        @if (!string.IsNullOrWhiteSpace(s.Text))
+        {
+            <p class="hero-lead reveal">@s.Text</p>
+        }
+        @if (s.Variant == HeroVariant.Facts && s.Bullets.Count > 0)
+        {
+            <ul class="checks reveal">
+                @foreach (var b in s.Bullets)
+                {
+                    <li><span class="check">@Icons.Svg("check", 12)</span>@b</li>
+                }
+            </ul>
+        }
+        <div class="hero-buttons reveal">
+            @if (s.Variant == HeroVariant.Facts)
+            {
+                <SiteLink Href="@s.PrimaryLink" Class="btn btn-gradient btn-lg"><span>@s.PrimaryText</span>@Icons.Svg("arrow-right", 18)</SiteLink>
+                @if (!string.IsNullOrWhiteSpace(s.SecondaryText))
+                {
+                    <Btn Text="@s.SecondaryText" Href="@s.SecondaryLink" Kind="outline" Arrow="false" Class="btn-lg" />
+                }
+                else if (!string.IsNullOrWhiteSpace(phone))
+                {
+                    <a class="btn btn-outline btn-lg" href="@Phones.ToTel(phone)">@Icons.Svg("phone", 18)<span>@phone</span></a>
+                }
+            }
+            else
+            {
+                <Btn Text="@s.PrimaryText" Href="@s.PrimaryLink" Kind="dark" Class="btn-lg" />
+                <Btn Text="@s.SecondaryText" Href="@s.SecondaryLink" Kind="outline" Arrow="false" Class="btn-lg" />
+            }
+        </div>
+        @if (s.Variant == HeroVariant.Showcase && !string.IsNullOrWhiteSpace(s.ExpertTitle))
+        {
+            <div class="expert-card reveal">
+                <div class="expert-photo">
+                    <Img Src="@s.ExpertPhoto" Alt="" Placeholder="true" />
+                    <span class="expert-check">@Icons.Svg("check", 12)</span>
+                </div>
+                <div>
+                    <p class="expert-title">@s.ExpertTitle</p>
+                    <p class="expert-text">@s.ExpertText</p>
+                    @if (!string.IsNullOrWhiteSpace(s.ExpertLinkText))
+                    {
+                        <SiteLink Href="@s.ExpertLink" Class="caps-link">@s.ExpertLinkText @Icons.Svg("arrow-up-right", 12)</SiteLink>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="hero-visual reveal">
+        <div class="hero-image-wrap">
+            <Img Src="@s.Image" Alt="@s.ImageAlt" Class="hero-image" Eager="true" Placeholder="true" />
+        </div>
+        @if (s.Variant == HeroVariant.Showcase)
+        {
+            @if (!string.IsNullOrWhiteSpace(s.ChartValue))
+            {
+                <div class="float-card chart-card">
+                    <div class="chart-head">
+                        <span class="chart-icon">@Icons.Svg("trending", 14)</span>
+                        <span class="caps">@s.ChartLabel</span>
+                        <span class="chart-year">@s.ChartYear</span>
+                    </div>
+                    <svg class="sparkline" viewBox="0 0 120 32" preserveAspectRatio="none" aria-hidden="true">
+                        <defs><linearGradient id="spark" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".25" /><stop offset="1" stop-color="currentColor" stop-opacity="0" /></linearGradient></defs>
+                        <path d="M0 24 L15 20 L28 22 L42 15 L56 18 L70 11 L84 13 L98 8 L112 6 L120 2 L120 32 L0 32 Z" fill="url(#spark)" />
+                        <path d="M0 24 L15 20 L28 22 L42 15 L56 18 L70 11 L84 13 L98 8 L112 6 L120 2" fill="none" stroke="currentColor" stroke-width="1.6" />
+                    </svg>
+                    <div class="chart-value"><strong>@s.ChartValue</strong> <span class="delta">@s.ChartDelta</span></div>
+                    <div class="chart-caption">@s.ChartCaption</div>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(s.BadgeValue))
+            {
+                <div class="float-card badge-card">
+                    <strong>@s.BadgeValue</strong>
+                    <span class="caps">@s.BadgeCaption</span>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(s.DarkValue))
+            {
+                <div class="float-card dark-card">
+                    <span class="caps">@s.DarkLabel</span>
+                    <strong>@s.DarkValue</strong>
+                    <span class="dark-caption">@s.DarkCaption</span>
+                    @if (!string.IsNullOrWhiteSpace(s.DarkMore))
+                    {
+                        <span class="avatars" aria-hidden="true"><i></i><i></i><i></i><b>@s.DarkMore</b></span>
+                    }
+                </div>
+            }
+        }
+        else if (s.Facts.Count > 0)
+        {
+            <div class="hero-fact-row">
+                @foreach (var f in s.Facts)
+                {
+                    <div><strong>@f.Value</strong><span>@f.Caption</span></div>
+                }
+            </div>
+        }
+    </div>
+</div>
+@if (s.ShowContacts && Look is not null)
+{
+    <div class="container hero-contacts reveal">
+        @if (!string.IsNullOrWhiteSpace(Look.Settings.Telegram))
+        {
+            <SiteLink Href="@Look.Settings.Telegram" Class="round-btn" aria-label="Написать в Telegram">@Icons.Svg("telegram", 18)</SiteLink>
+        }
+        @if (!string.IsNullOrWhiteSpace(Look.Settings.WhatsApp))
+        {
+            <SiteLink Href="@Look.Settings.WhatsApp" Class="round-btn" aria-label="Написать в WhatsApp">@Icons.Svg("whatsapp", 18)</SiteLink>
+        }
+        @if (!string.IsNullOrWhiteSpace(phone))
+        {
+            <a class="phone-pill" href="@Phones.ToTel(phone)">@Icons.Svg("phone", 16) @phone</a>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public HeroBlock Settings { get; set; } = new();
+    [CascadingParameter] public SiteLook? Look { get; set; }
+}

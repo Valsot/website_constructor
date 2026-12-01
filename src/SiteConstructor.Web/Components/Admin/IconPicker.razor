@@ -1,0 +1,26 @@
+<div class="icon-picker">
+    <button type="button" class="icon-current" @onclick="() => open = !open">
+        @Icons.Svg(Value, 20) <span>@(Icons.All.TryGetValue(Value ?? "", out var i) ? i.Title : "Выбрать значок")</span> <span class="chev">▾</span>
+    </button>
+    @if (open)
+    {
+        <div class="icon-grid">
+            @foreach (var (key, icon) in Icons.All)
+            {
+                <button type="button" title="@icon.Title" class="@(key == Value ? "on" : null)" @onclick="() => Pick(key)">@Icons.Svg(key, 20)</button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    private bool open;
+
+    private async Task Pick(string key)
+    {
+        open = false;
+        await ValueChanged.InvokeAsync(key);
+    }
+}

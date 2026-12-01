@@ -1,0 +1,60 @@
+@* Форма по атрибутам [Field] класса настроек. Поля идут в порядке объявления; подряд идущие поля одной группы — в сворачиваемом разделе.
+   Поле с OnlyFor показывается только при нужном значении свойства Variant. Изменения пишутся прямо в объект, затем вызывается OnChange. *@
+<div class="oe">
+    @foreach (var chunk in Chunks())
+    {
+        if (chunk.Group is null)
+        {
+            foreach (var f in chunk.Fields)
+            {
+                <FieldEditor Target="Value" Meta="f" OnChange="Changed" @key="f.Prop.Name" />
+            }
+        }
+        else
+        {
+            <details class="oe-group" open="@(OpenGroups || IsGroupFilled(chunk.Fields))">
+                <summary>@chunk.Group</summary>
+                <div class="oe-group-body">
+                    @foreach (var f in chunk.Fields)
+                    {
+                        <FieldEditor Target="Value" Meta="f" OnChange="Changed" @key="f.Prop.Name" />
+                    }
+                </div>
+            </details>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public object Value { get; set; } = null!;
+    [Parameter] public EventCallback OnChange { get; set; }
+    [Parameter] public bool OpenGroups { get; set; }
+
+    private sealed record Chunk(string? Group, List<FieldMeta> Fields);
+
+    private IEnumerable<Chunk> Chunks()
+    {
+        var variant = Value.GetType().GetProperty("Variant")?.GetValue(Value)?.ToString();
+        Chunk? current = null;
+        foreach (var f in FieldMeta.Of(Value.GetType()))
+        {
+            if (f.Attr.OnlyFor is { } only && variant is not null && only != variant) continue;
+            if (current is null || current.Group != f.Attr.Group)
+            {
+                if (current is not null) yield return current;
+                current = new Chunk(f.Attr.Group, []);
+            }
+            current.Fields.Add(f);
+        }
+        if (current is not null) yield return current;
+    }
+
+    private async Task Changed()
+    {
+        await OnChange.InvokeAsync();
+        StateHasChanged();
+    }
+
+    private bool IsGroupFilled(IEnumerable<FieldMeta> group) =>
+        group.Any(f => f.Get(Value) is string s && !string.IsNullOrWhiteSpace(s) && f.Attr.Kind != FieldKind.Link && !f.Attr.Label.StartsWith("Текст ссылки"));
+}

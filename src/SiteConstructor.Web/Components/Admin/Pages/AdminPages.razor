@@ -1,0 +1,80 @@
+@page "/admin/pages"
+@rendermode InteractiveServer
+@inherits AdminBase
+@inject PageService Pages
+@inject NavigationManager Nav
+
+<PageTitle>Страницы — админка</PageTitle>
+<div class="page-head">
+    <h1>Страницы</h1>
+</div>
+<Alerts Message="@Message" Error="@Error" />
+
+<table class="tbl">
+    <thead><tr><th>Страница</th><th>Адрес</th><th>Состояние</th><th>Опубликована</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var p in rows)
+        {
+            <tr>
+                <td><a href="/admin/pages/@p.Id"><strong>@p.Title</strong></a></td>
+                <td><a href="@p.Path" target="_blank" class="mono">@p.Path</a></td>
+                <td>
+                    @if (!p.IsPublished) { <span class="tag gray">снята с публикации</span> }
+                    else if (!p.HasPublished) { <span class="tag warn">не опубликована</span> }
+                    @if (p.HasChanges) { <span class="tag accent">есть правки</span> }
+                    @if (p.IsPublished && p.HasPublished && !p.HasChanges) { <span class="tag ok">на сайте</span> }
+                </td>
+                <td class="muted small">@(p.PublishedAt is { } d ? SiteTime.Format(d) : "—") @p.PublishedBy</td>
+                <td class="row-actions">
+                    <button type="button" title="Выше в списке" @onclick="() => Move(p.Id, -1)">↑</button>
+                    <button type="button" title="Ниже в списке" @onclick="() => Move(p.Id, 1)">↓</button>
+                    <a class="btn-sm" href="/admin/pages/@p.Id">Править</a>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<h2>Новая страница</h2>
+<div class="form-grid">
+    <label>Заголовок <input @bind="newTitle" @bind:event="oninput" @bind:after="SuggestPath" placeholder="Например, Налоговый аудит" /></label>
+    <label>Адрес <input @bind="newPath" class="mono" placeholder="/nalogovyy-audit" /></label>
+    <label>
+        Основа
+        <select @bind="copyFrom">
+            <option value="0">Пустая (только заголовок)</option>
+            @foreach (var p in rows)
+            {
+                <option value="@p.Id">Копия «@p.Title»</option>
+            }
+        </select>
+    </label>
+</div>
+<button type="button" class="btn-primary" @onclick="Create">Создать страницу</button>
+<p class="hint">Новая страница видна на сайте после публикации. Чтобы она появилась в меню — добавьте пункт в «Контакты и меню».</p>
+
+@code {
+    private List<PageRow> rows = [];
+    private string newTitle = "", newPath = "/";
+    private int copyFrom;
+    private bool pathTouched;
+
+    protected override async Task LoadAsync() => rows = await Pages.ListAsync();
+
+    private void SuggestPath()
+    {
+        if (!pathTouched || newPath is "" or "/") newPath = "/" + ArticleService.Slugify(newTitle);
+    }
+
+    private Task Create() => Run(async () =>
+    {
+        var id = await Pages.CreateAsync(newPath.Trim(), newTitle, copyFrom == 0 ? null : copyFrom);
+        Nav.NavigateTo($"/admin/pages/{id}");
+    });
+
+    private Task Move(int id, int delta) => Run(async () =>
+    {
+        await Pages.MovePageAsync(id, delta);
+        rows = await Pages.ListAsync();
+    });
+}

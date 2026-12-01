@@ -1,0 +1,62 @@
+@page "/admin/leads"
+@rendermode InteractiveServer
+@inherits AdminBase
+@inject LeadService Leads
+
+<PageTitle>Заявки — админка</PageTitle>
+<div class="page-head">
+    <h1>Заявки</h1>
+    <select @bind="filter" @bind:after="LoadAsync">
+        <option value="">Все</option>
+        <option value="New">Новые</option>
+        <option value="InWork">В работе</option>
+        <option value="Done">Закрытые</option>
+        <option value="Spam">Спам</option>
+    </select>
+</div>
+<Alerts Message="@Message" Error="@Error" />
+<p class="muted">Заявки с формы «Заявка и контакты». Телефоны хранятся в формате +7XXXXXXXXXX. Время — московское.</p>
+<table class="tbl">
+    <thead><tr><th>Когда</th><th>Кто</th><th>Задача</th><th>Статус</th><th>Заметка</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var l in rows)
+        {
+            <tr class="@(l.Status == LeadStatus.New ? "row-new" : null)">
+                <td class="small">@SiteTime.Format(l.CreatedAt)<br /><span class="muted mono">@l.SourcePage</span></td>
+                <td><strong>@l.Name</strong><br /><a href="tel:@l.Phone">@l.Phone</a> @if (!string.IsNullOrEmpty(l.Email)) { <br /><a href="mailto:@l.Email">@l.Email</a> }</td>
+                <td class="small pre">@l.Message</td>
+                <td>
+                    <select value="@l.Status" @onchange="e => Update(l, Enum.Parse<LeadStatus>(e.Value!.ToString()!), l.Note)">
+                        <option value="New">Новая</option>
+                        <option value="InWork">В работе</option>
+                        <option value="Done">Закрыта</option>
+                        <option value="Spam">Спам</option>
+                    </select>
+                </td>
+                <td><input value="@l.Note" placeholder="заметка" @onchange="e => Update(l, l.Status, e.Value?.ToString() ?? string.Empty)" /></td>
+                <td class="row-actions"><button type="button" class="danger" title="Удалить" @onclick="() => Delete(l.Id)">✕</button></td>
+            </tr>
+        }
+    </tbody>
+</table>
+@if (rows.Count == 0)
+{
+    <p class="muted">Заявок нет.</p>
+}
+
+@code {
+    private List<Lead> rows = [];
+    private string filter = "";
+
+    protected override async Task LoadAsync() =>
+        rows = await Leads.ListAsync(Enum.TryParse<LeadStatus>(filter, out var s) ? s : null);
+
+    private Task Update(Lead l, LeadStatus status, string note) => Run(async () =>
+    {
+        await Leads.UpdateAsync(l.Id, status, note);
+        l.Status = status;
+        l.Note = note;
+    });
+
+    private Task Delete(int id) => Run(async () => { await Leads.DeleteAsync(id); await LoadAsync(); }, "Заявка удалена.");
+}

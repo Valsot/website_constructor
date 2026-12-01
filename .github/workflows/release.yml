@@ -1,0 +1,28 @@
+name: Релиз
+
+# Тег vX.Y.Z → архивы для установки (Windows и Linux, автономные) в GitHub Releases.
+# Их скачивает автообновление установленных сайтов (deploy/windows/update.ps1, deploy/linux/update.sh).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Архивы
+        run: deploy/build-package.sh "${GITHUB_REF_NAME#v}"
+      - name: Релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes \
+            dist/SiteConstructor-win-x64.zip dist/SiteConstructor-win-x64.zip.sha256 \
+            dist/SiteConstructor-linux-x64.tar.gz dist/SiteConstructor-linux-x64.tar.gz.sha256

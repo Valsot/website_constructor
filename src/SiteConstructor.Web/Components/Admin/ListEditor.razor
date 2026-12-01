@@ -1,0 +1,73 @@
+@using System.Collections
+<div class="list-ed">
+    @for (var i = 0; i < Items.Count; i++)
+    {
+        var index = i;
+        var item = Items[index]!;
+        var open = expanded.Contains(item);
+        <div class="list-item @(open ? "open" : null)" @key="item">
+            <div class="list-head">
+                <button type="button" class="list-toggle" @onclick="() => Toggle(item)">
+                    <span class="chev">@(open ? "▾" : "▸")</span>
+                    <span class="list-num">@(index + 1)</span>
+                    <span class="list-cap">@(FieldMeta.Caption(item) is { Length: > 0 } c ? c : ItemLabel)</span>
+                </button>
+                <span class="list-actions">
+                    <button type="button" title="Выше" disabled="@(index == 0)" @onclick="() => Move(index, -1)">↑</button>
+                    <button type="button" title="Ниже" disabled="@(index == Items.Count - 1)" @onclick="() => Move(index, 1)">↓</button>
+                    <button type="button" title="Дублировать" @onclick="() => Duplicate(index)">⧉</button>
+                    <button type="button" title="Удалить" class="danger" @onclick="() => Remove(index)">✕</button>
+                </span>
+            </div>
+            @if (open)
+            {
+                <div class="list-body"><ObjectEditor Value="item" OnChange="OnChange" /></div>
+            }
+        </div>
+    }
+    <button type="button" class="btn-add" @onclick="Add">+ @ItemLabel</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IList Items { get; set; } = null!;
+    [Parameter, EditorRequired] public Type ItemType { get; set; } = null!;
+    [Parameter] public string ItemLabel { get; set; } = "Элемент";
+    [Parameter] public EventCallback OnChange { get; set; }
+
+    private readonly HashSet<object> expanded = new(ReferenceEqualityComparer.Instance);
+
+    private void Toggle(object item)
+    {
+        if (!expanded.Remove(item)) expanded.Add(item);
+    }
+
+    private async Task Move(int index, int delta)
+    {
+        var item = Items[index];
+        Items.RemoveAt(index);
+        Items.Insert(index + delta, item);
+        await OnChange.InvokeAsync();
+    }
+
+    private async Task Duplicate(int index)
+    {
+        var copy = FieldMeta.DeepCopy(Items[index]!);
+        Items.Insert(index + 1, copy);
+        expanded.Add(copy);
+        await OnChange.InvokeAsync();
+    }
+
+    private async Task Remove(int index)
+    {
+        Items.RemoveAt(index);
+        await OnChange.InvokeAsync();
+    }
+
+    private async Task Add()
+    {
+        var item = Activator.CreateInstance(ItemType)!;
+        Items.Add(item);
+        expanded.Add(item);
+        await OnChange.InvokeAsync();
+    }
+}

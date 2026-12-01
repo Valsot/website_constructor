@@ -1,0 +1,64 @@
+name: Предпросмотр на GitHub Pages
+
+# Статическая копия сайта из встроенных вёрсток: главная — «Форвард — фиолетовая», /emerald/ и /compact/ — другие вёрстки,
+# /admin-demo/ — скриншоты админки. Собирается настоящим сайтом на временном PostgreSQL (команда export).
+on:
+  push:
+    branches: [main, "ccr-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Сборка
+        run: dotnet build src/SiteConstructor.Web -c Release --nologo
+      - name: Статическая копия трёх вёрсток
+        env:
+          BASE: /${{ github.event.repository.name }}/
+        run: |
+          VARIANTS="Фиолетовая=${BASE};Изумрудная=${BASE}emerald/;Компактная=${BASE}compact/;Админка=${BASE}admin-demo/"
+          export_layout() {
+            ConnectionStrings__Site="Host=localhost;Database=site_$1;Username=postgres;Password=postgres" \
+            Site__InitialLayout="$2" \
+              dotnet src/SiteConstructor.Web/bin/Release/net10.0/SiteConstructor.Web.dll export \
+              --out "$3" --base-path "$4" --variants "$VARIANTS"
+          }
+          export_layout main forward out "$BASE"
+          export_layout emerald forward-emerald out/emerald "${BASE}emerald/"
+          export_layout compact compact out/compact "${BASE}compact/"
+          mkdir -p out/admin-demo && cp -r docs/preview/* out/admin-demo/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

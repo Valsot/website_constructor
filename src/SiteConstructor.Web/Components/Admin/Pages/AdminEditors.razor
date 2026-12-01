@@ -1,0 +1,62 @@
+@page "/admin/editors"
+@rendermode InteractiveServer
+@inherits AdminBase
+@inject EditorAccounts Accounts
+
+<PageTitle>Редакторы — админка</PageTitle>
+<h1>Редакторы</h1>
+<p class="muted">Все редакторы равноправны: могут менять страницы, статьи, оформление и вёрстки.</p>
+<Alerts Message="@Message" Error="@Error" />
+<table class="tbl">
+    <thead><tr><th>Логин</th><th>Имя</th><th>Последний вход</th><th>Состояние</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var e in rows)
+        {
+            <tr>
+                <td class="mono">@e.Login</td>
+                <td>@e.DisplayName</td>
+                <td class="small">@(e.LastLoginAt is { } d ? SiteTime.Format(d) : "—")</td>
+                <td>@if (e.IsActive) { <span class="tag ok">активен</span> } else { <span class="tag gray">отключён</span> }</td>
+                <td class="row-actions">
+                    <button type="button" class="btn-sm ghost" @onclick="() => { pwdFor = e.Id; pwd = string.Empty; }">Сменить пароль</button>
+                    <button type="button" class="btn-sm ghost" @onclick="() => Toggle(e)">@(e.IsActive ? "Отключить" : "Включить")</button>
+                </td>
+            </tr>
+            @if (pwdFor == e.Id)
+            {
+                <tr><td colspan="5">
+                    <label>Новый пароль для @e.Login <input type="password" @bind="pwd" autocomplete="new-password" /></label>
+                    <button type="button" class="btn-sm" @onclick="() => SetPassword(e.Id)">Сохранить</button>
+                    <button type="button" class="btn-sm ghost" @onclick="() => pwdFor = null">Отмена</button>
+                </td></tr>
+            }
+        }
+    </tbody>
+</table>
+
+<h2>Новый редактор</h2>
+<div class="form-grid">
+    <label>Логин <input @bind="login" autocomplete="off" /></label>
+    <label>Имя <input @bind="name" /></label>
+    <label>Пароль <input type="password" @bind="password" autocomplete="new-password" /></label>
+</div>
+<button type="button" class="btn-primary" @onclick="Create">Добавить</button>
+
+@code {
+    private List<EditorRow> rows = [];
+    private string login = "", name = "", password = "", pwd = "";
+    private int? pwdFor;
+
+    protected override async Task LoadAsync() => rows = await Accounts.ListAsync();
+
+    private Task Create() => Run(async () =>
+    {
+        await Accounts.CreateAsync(login, name, password);
+        login = name = password = "";
+        await LoadAsync();
+    }, "Редактор добавлен.");
+
+    private Task Toggle(EditorRow e) => Run(async () => { await Accounts.SetActiveAsync(e.Id, !e.IsActive, UserId); await LoadAsync(); });
+
+    private Task SetPassword(int id) => Run(async () => { await Accounts.SetPasswordAsync(id, pwd); pwdFor = null; }, "Пароль изменён.");
+}

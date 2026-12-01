@@ -1,0 +1,24 @@
+@* Кнопка-ссылка. Вид: dark (тёмная), primary (цветная), outline (светлая с рамкой), glow (с цветной рамкой и свечением). *@
+@if (!string.IsNullOrWhiteSpace(Text))
+{
+    <SiteLink Href="@Href" Class="@($"btn btn-{Kind} {Class}")">
+        @if (!string.IsNullOrEmpty(IconBefore))
+        {
+            @Icons.Svg(IconBefore, 18)
+        }
+        <span>@Text</span>
+        @if (Arrow)
+        {
+            @Icons.Svg("arrow-up-right", 16, "btn-arrow")
+        }
+    </SiteLink>
+}
+
+@code {
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public string Kind { get; set; } = "dark";
+    [Parameter] public string? IconBefore { get; set; }
+    [Parameter] public bool Arrow { get; set; } = true;
+    [Parameter] public string? Class { get; set; }
+}

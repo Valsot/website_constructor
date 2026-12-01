@@ -1,0 +1,38 @@
+@page "/admin"
+@rendermode InteractiveServer
+@inherits AdminBase
+@inject PageService Pages
+@inject LeadService Leads
+@inject ArticleService Articles
+
+<PageTitle>Обзор — админка</PageTitle>
+<h1>Здравствуйте@(UserName is null ? "" : ", " + UserName)!</h1>
+<p class="muted">Здесь меняется всё содержимое сайта: страницы из блоков, статьи, контакты, оформление и вёрстки.</p>
+
+<div class="tiles">
+    <a class="tile" href="/admin/pages"><strong>@pages.Count</strong><span>страниц</span>@if (changed > 0){<em>@changed с неопубликованными правками</em>}</a>
+    <a class="tile" href="/admin/leads"><strong>@newLeads</strong><span>новых заявок</span></a>
+    <a class="tile" href="/admin/articles"><strong>@articles</strong><span>статей</span></a>
+    <a class="tile" href="/admin/layouts"><strong>⇄</strong><span>вёрстки и резервные копии</span></a>
+</div>
+
+<h2>С чего начать</h2>
+<ol class="howto">
+    <li><a href="/admin/settings">Контакты и меню</a> — название, телефон, почта, адрес, пункты меню и подвала.</li>
+    <li><a href="/admin/theme">Оформление</a> — цвета, шрифты и скругления: меняются на всём сайте сразу.</li>
+    <li><a href="/admin/pages">Страницы</a> — откройте страницу, меняйте блоки: справа сразу видно, как будет выглядеть. Правки видны посетителям после «Опубликовать».</li>
+    <li><a href="/admin/layouts">Вёрстки</a> — сохраните удачный вариант сайта, переключайтесь между вёрстками, скачайте резервную копию файлом.</li>
+</ol>
+
+@code {
+    private List<PageRow> pages = [];
+    private int changed, newLeads, articles;
+
+    protected override async Task LoadAsync()
+    {
+        pages = await Pages.ListAsync();
+        changed = pages.Count(p => p.HasChanges);
+        newLeads = await Leads.CountNewAsync();
+        articles = (await Articles.ListAsync()).Count;
+    }
+}

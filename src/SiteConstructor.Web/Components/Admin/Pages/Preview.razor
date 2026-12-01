@@ -1,0 +1,29 @@
+@page "/admin/preview/{VersionId:int}"
+@layout EmptyLayout
+@inject SiteStore Store
+@inject NavigationManager Nav
+
+@if (current is not null)
+{
+    <SiteShell Title="@("Предпросмотр: " + current.Title)" Description="@current.Description" Options="current.Options" NoIndex="true">
+        <Banner><div class="preview-banner">Предпросмотр — так страница будет выглядеть после публикации</div></Banner>
+        <ChildContent>
+            @foreach (var b in current.Blocks)
+            {
+                <BlockHost Block="b" Preview="true" />
+            }
+        </ChildContent>
+    </SiteShell>
+    <script src="/js/preview.js?v=@App.Version" defer></script>
+}
+
+@code {
+    [Parameter] public int VersionId { get; set; }
+    private RenderPage? current;
+
+    protected override async Task OnInitializedAsync()
+    {
+        current = await Store.GetVersionAsync(VersionId);
+        if (current is null) Nav.NotFound();
+    }
+}

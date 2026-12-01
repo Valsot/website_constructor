@@ -1,0 +1,33 @@
+<div class="image-field">
+    @if (!string.IsNullOrWhiteSpace(Value))
+    {
+        <img src="@Value" alt="" class="thumb" />
+    }
+    else
+    {
+        <span class="thumb empty">нет</span>
+    }
+    <div class="image-actions">
+        <button type="button" class="btn-sm" @onclick="() => picking = true">Выбрать…</button>
+        @if (!string.IsNullOrWhiteSpace(Value))
+        {
+            <button type="button" class="btn-sm ghost" @onclick="() => ValueChanged.InvokeAsync(string.Empty)">Убрать</button>
+        }
+    </div>
+</div>
+@if (picking)
+{
+    <MediaPicker OnPick="Pick" OnClose="() => picking = false" />
+}
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    private bool picking;
+
+    private async Task Pick(string url)
+    {
+        picking = false;
+        await ValueChanged.InvokeAsync(url);
+    }
+}

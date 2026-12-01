@@ -1,0 +1,56 @@
+@page "/admin/theme"
+@rendermode InteractiveServer
+@inherits AdminBase
+@inject SettingsService Settings
+
+<PageTitle>Оформление — админка</PageTitle>
+<div class="page-head">
+    <h1>Оформление</h1>
+    <button type="button" class="btn-primary" @onclick="Save">Сохранить</button>
+</div>
+<p class="muted">Цвета, шрифты и скругления всего сайта. Остальные оттенки рассчитываются из этих автоматически.
+    Готовые сочетания и полные варианты сайта — в разделе <a href="/admin/layouts">Вёрстки</a>.</p>
+<Alerts Message="@Message" Error="@Error" />
+@if (model is not null)
+{
+    <div class="constructor theme-constructor">
+        <div class="panel form-pane">
+            <ObjectEditor Value="model" OnChange="Changed" OpenGroups="true" />
+            @foreach (var w in Warnings())
+            {
+                <p class="warn">@w</p>
+            }
+            <div class="actions">
+                <button type="button" class="btn-primary" @onclick="Save">Сохранить</button>
+                <button type="button" class="ghost" @onclick="Reset">Как в образце</button>
+            </div>
+        </div>
+        <div class="preview-pane">
+            <div class="preview-bar"><span>Главная страница (после сохранения)</span><a href="/" target="_blank">Открыть ↗</a></div>
+            <div class="preview-frame-wrap"><iframe src="/?v=@version" title="Предпросмотр" data-width="0"></iframe></div>
+        </div>
+    </div>
+}
+
+@code {
+    private ThemeSettings? model;
+    private int version;
+
+    protected override async Task LoadAsync() => model = (await Settings.GetAsync()).Theme;
+
+    private void Changed() { }
+
+    private IEnumerable<string> Warnings()
+    {
+        if (model is null) yield break;
+        foreach (var (name, value) in new[] { ("Основной цвет", model.Primary), ("Второй цвет градиента", model.PrimaryEnd), ("Тёмный", model.Dark), ("Фон", model.Background), ("Текст", model.Text) })
+            if (!Theme.IsColor(value)) yield return $"«{name}»: нужен цвет в виде #RRGGBB — сейчас будет использован цвет по умолчанию.";
+        if (Theme.Contrast(model.Text, model.Background) < 4.5) yield return "Текст плохо читается на фоне страницы (контраст ниже 4,5:1).";
+        if (Theme.Contrast(model.TextMuted, "#ffffff") < 4.5) yield return "Второстепенный текст плохо читается на белых карточках (контраст ниже 4,5:1).";
+        if (Theme.Contrast("#ffffff", model.Primary) < 4.5) yield return "Белый текст плохо читается на кнопках основного цвета (контраст ниже 4,5:1) — возьмите цвет темнее.";
+    }
+
+    private Task Save() => Run(async () => { await Settings.SaveAsync(null, model, UserName); version++; }, "Оформление сохранено.");
+
+    private void Reset() { model = new ThemeSettings(); Message = "Значения как в образце — нажмите «Сохранить», чтобы применить."; }
+}

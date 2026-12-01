@@ -1,0 +1,56 @@
+<div class="container container-md">
+    <SectionHead Title="@Settings.Title" Subtitle="@Settings.Subtitle" />
+    <div class="grid grid-2 team">
+        @foreach (var p in Settings.People)
+        {
+            <article class="card person reveal">
+                <div class="person-head">
+                    <Img Src="@p.Photo" Alt="@p.Name" Class="person-photo" Placeholder="true" />
+                    <div>
+                        <h3 class="h3 person-name">@p.Name</h3>
+                        <p class="person-role">@p.Role</p>
+                    </div>
+                </div>
+                <ul class="facts">
+                    @foreach (var f in p.Facts)
+                    {
+                        <li><span class="fact-icon">@Icons.Svg(f.Icon, 14)</span>@f.Text</li>
+                    }
+                </ul>
+            </article>
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Settings.Quote))
+    {
+        <blockquote class="quote reveal">
+            <p>«@Settings.Quote»</p>
+            @if (!string.IsNullOrWhiteSpace(Settings.QuoteAuthor))
+            {
+                <footer>@Settings.QuoteAuthor</footer>
+            }
+        </blockquote>
+    }
+    @if (Settings.Tags.Count > 0)
+    {
+        <div class="tags-wrap reveal">
+            @if (!string.IsNullOrWhiteSpace(Settings.TagsTitle))
+            {
+                <p class="caps label">@Settings.TagsTitle</p>
+            }
+            <ul class="tags">
+                @foreach (var t in Settings.Tags)
+                {
+                    <li>@t</li>
+                }
+            </ul>
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(Settings.ButtonText))
+    {
+        <div class="center-row"><Btn Text="@Settings.ButtonText" Href="@Settings.ButtonLink" Kind="glow" IconBefore="user-check" /></div>
+    }
+</div>
+
+@code {
+    [Parameter] public TeamBlock Settings { get; set; } = new();
+}

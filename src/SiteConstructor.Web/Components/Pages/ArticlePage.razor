@@ -1,0 +1,30 @@
+@page "/articles/{Slug}"
+@inject SiteStore Store
+@inject NavigationManager Nav
+
+@if (article is not null)
+{
+    <SiteShell Title="@article.Title" Description="@(string.IsNullOrWhiteSpace(article.SeoDescription) ? article.Excerpt : article.SeoDescription)" Options="options">
+        <ArticleBody Article="article" />
+    </SiteShell>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
+
+    private ArticleView? article;
+    private PageOptions? options;
+
+    protected override async Task OnInitializedAsync()
+    {
+        article = await Store.ArticleAsync(Slug.ToLowerInvariant());
+        if (article is null)
+        {
+            Nav.NotFound();
+            return;
+        }
+        // Меню как у страницы со списком статей (если у неё своё меню).
+        options = (await Store.GetPublishedAsync("/articles"))?.Options;
+    }
+}

@@ -1,0 +1,12 @@
+bin/
+obj/
+dist/
+out/
+static-site/
+.vs/
+.idea/
+*.user
+**/config/
+appsettings.Local.json
+appsettings.Production.json
+TestResults/

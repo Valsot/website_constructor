@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Админка конструктора — скриншоты</title>
+<style>
+  :root { --bg:#f6f6f9; --card:#fff; --text:#17172b; --muted:#6b6b80; --accent:#5b21b6; --border:#e4e4ec; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+  .wrap { max-width:1200px; margin:0 auto; padding:48px 16px 96px; }
+  h1 { font-size:clamp(1.8rem,4vw,2.6rem); margin:0 0 8px; letter-spacing:-.02em; }
+  .lead { color:var(--muted); max-width:760px; }
+  .links { display:flex; gap:12px; flex-wrap:wrap; margin:24px 0 40px; }
+  .links a { background:var(--accent); color:#fff; text-decoration:none; padding:10px 18px; border-radius:999px; font-weight:600; }
+  .links a.ghost { background:#fff; color:var(--accent); border:1px solid var(--border); }
+  figure { margin:0 0 48px; background:var(--card); border:1px solid var(--border); border-radius:16px; overflow:hidden; }
+  figure img { width:100%; height:auto; display:block; border-bottom:1px solid var(--border); }
+  figcaption { padding:16px 20px; }
+  figcaption strong { display:block; font-size:1.1rem; margin-bottom:4px; }
+  figcaption span { color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Админка-конструктор</h1>
+  <p class="lead">GitHub Pages показывает только статическую копию сайта. Админка работает на установленном сайте (Windows или Linux + PostgreSQL) — здесь её скриншоты с демо-данными.</p>
+  <div class="links">
+    <a href="../">Сайт: фиолетовая вёрстка</a>
+    <a class="ghost" href="../emerald/">Изумрудная</a>
+    <a class="ghost" href="../compact/">Компактная</a>
+    <a class="ghost" href="https://github.com/Valsot/website_constructor">Исходный код</a>
+  </div>
+  <figure><img src="img/constructor.jpg" alt="Конструктор страницы" loading="lazy"><figcaption><strong>Конструктор страницы</strong><span>Слева — блоки страницы (порядок, скрыть, дублировать, удалить), в центре — форма выбранного блока, справа — живой предпросмотр черновика. Клик по блоку в предпросмотре открывает его форму. Правки сохраняются в черновик автоматически, посетители видят их после «Опубликовать».</span></figcaption></figure>
+  <figure><img src="img/constructor-hero.jpg" alt="Обложка, вариант с пунктами" loading="lazy"><figcaption><strong>Варианты вёрстки блока</strong><span>У обложки и преимуществ несколько вариантов раскладки; форма показывает только поля выбранного варианта.</span></figcaption></figure>
+  <figure><img src="img/palette.jpg" alt="Добавить блок" loading="lazy"><figcaption><strong>14 типов блоков</strong><span>Все разделы образца собраны как блоки: обложка, услуги с ценами, команда, клиенты, этапы, преимущества, цифры, отзывы, заявка, вопросы, статьи, текст.</span></figcaption></figure>
+  <figure><img src="img/layouts.jpg" alt="Вёрстки" loading="lazy"><figcaption><strong>Вёрстки</strong><span>Снимок всего сайта (оформление, контакты, страницы, статьи, картинки) — сохранить, применить, скачать файлом, загрузить на другой сайт. Перед применением текущий сайт сохраняется автоматически.</span></figcaption></figure>
+  <figure><img src="img/theme.jpg" alt="Оформление" loading="lazy"><figcaption><strong>Оформление</strong><span>Цвета, шрифты, скругления, ширина — для всего сайта сразу, с проверкой контраста.</span></figcaption></figure>
+  <figure><img src="img/settings.jpg" alt="Контакты и меню" loading="lazy"><figcaption><strong>Контакты и меню</strong><span>Телефон, почта, адрес, мессенджеры, меню шапки и подвала, реквизиты.</span></figcaption></figure>
+  <figure><img src="img/article.jpg" alt="Статья" loading="lazy"><figcaption><strong>Статьи</strong><span>Простая разметка без HTML: подзаголовки, списки, ссылки, врезки.</span></figcaption></figure>
+  <figure><img src="img/leads.jpg" alt="Заявки" loading="lazy"><figcaption><strong>Заявки</strong><span>Заявки с формы сайта: статус, заметка, защита от спама.</span></figcaption></figure>
+</div>
+</body>
+</html>

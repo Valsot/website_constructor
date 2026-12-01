@@ -1,0 +1,40 @@
+@inject SiteStore Store
+<div class="container @(Settings.Narrow ? "narrow" : null)">
+    <SectionHead Title="@Settings.Title" Subtitle="@Settings.Subtitle">
+        <Aside>
+            @if (!string.IsNullOrWhiteSpace(Settings.AllText))
+            {
+                <SiteLink Href="@Settings.AllLink" Class="text-link all-link">@Settings.AllText @Icons.Svg("arrow-right", 16)</SiteLink>
+            }
+        </Aside>
+    </SectionHead>
+    <div class="articles">
+        @foreach (var a in articles)
+        {
+            <article class="card article-card reveal">
+                <div class="meta">
+                    <span>@Icons.Svg("calendar", 14) @SiteTime.LongDate(a.PublishedOn)</span>
+                    <span>@Icons.Svg("clock", 14) @SiteTime.Minutes(a.ReadMinutes)</span>
+                </div>
+                <h3 class="h3 article-title"><a href="/articles/@a.Slug">@a.Title</a></h3>
+                <p class="muted">@a.Excerpt</p>
+                <a class="text-link" href="/articles/@a.Slug">Читать статью @Icons.Svg("arrow-right", 16)</a>
+            </article>
+        }
+        @if (articles.Count == 0)
+        {
+            <p class="muted">Статей пока нет.</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public ArticlesBlock Settings { get; set; } = new();
+    private List<ArticleView> articles = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var all = await Store.ArticlesAsync();
+        articles = Settings.Count > 0 ? all.Take(Settings.Count).ToList() : all;
+    }
+}

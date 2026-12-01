@@ -1,0 +1,19 @@
+<div class="container container-md">
+    <SectionHead Title="@Settings.Title" Subtitle="@Settings.Subtitle" Center="true" />
+    <div class="grid grid-4 stats">
+        @foreach (var st in Settings.Items)
+        {
+            <div class="stat reveal">
+                <span class="caps">@st.Label</span>
+                <div>
+                    <strong class="@(st.Value.Any(char.IsDigit) ? null : "word")">@st.Value</strong>
+                    <p>@st.Caption</p>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public StatsBlock Settings { get; set; } = new();
+}

@@ -1,0 +1,28 @@
+@page "/{*path}"
+@inject SiteStore Store
+@inject NavigationManager Nav
+
+@if (current is not null)
+{
+    <SiteShell Title="@current.Title" Description="@current.Description" Options="current.Options">
+        @foreach (var b in current.Blocks)
+        {
+            <BlockHost Block="b" />
+        }
+    </SiteShell>
+}
+
+@code {
+    [Parameter] public string? Path { get; set; }
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
+
+    private RenderPage? current;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var path = "/" + (Path ?? "").Trim('/').ToLowerInvariant();
+        current = await Store.GetPublishedAsync(path);
+        if (current is null)
+            Nav.NotFound();
+    }
+}

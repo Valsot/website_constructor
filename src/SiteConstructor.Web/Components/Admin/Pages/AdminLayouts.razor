@@ -1,0 +1,150 @@
+@page "/admin/layouts"
+@rendermode InteractiveServer
+@inherits AdminBase
+@inject LayoutService Layouts
+
+<PageTitle>Вёрстки — админка</PageTitle>
+<h1>Вёрстки</h1>
+<p class="muted">Вёрстка — снимок всего сайта: оформление, контакты и меню, страницы с блоками, статьи и картинки.
+    Сохраняйте удачные варианты, переключайтесь между ними и храните резервные копии файлом. Перед каждым применением текущий сайт
+    сохраняется автоматически («До применения…»), поэтому вернуться можно всегда.</p>
+<Alerts Message="@Message" Error="@Error" />
+
+<div class="panel">
+    <h2>Сохранить текущий сайт</h2>
+    <div class="form-grid">
+        <label>Название <input @bind="saveName" placeholder="Например, Осенняя акция" /></label>
+        <label>Описание <input @bind="saveDescription" /></label>
+    </div>
+    <label class="check-row"><input type="checkbox" @bind="saveDrafts" /> <span>Взять черновики страниц (неопубликованные правки), а не опубликованные версии</span></label>
+    <div class="actions">
+        <button type="button" class="btn-primary" @onclick="SaveCurrent">Сохранить как вёрстку</button>
+        <a class="btn-sm ghost" href="/admin/layouts/download?key=current">Скачать текущий сайт файлом</a>
+        <label class="upload-btn">
+            <InputFile OnChange="Upload" accept=".json,application/json" />
+            <span>Загрузить вёрстку из файла…</span>
+        </label>
+    </div>
+</div>
+
+<table class="tbl">
+    <thead><tr><th>Вёрстка</th><th>Когда</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var l in rows)
+        {
+            <tr>
+                <td>
+                    <strong>@l.Name</strong>
+                    @if (l.IsBuiltIn) { <span class="tag accent">встроенная</span> }
+                    @if (l.Kind == LayoutKind.AutoBackup) { <span class="tag gray">автосохранение</span> }
+                    <br /><span class="muted small">@l.Description</span>
+                </td>
+                <td class="small">@(l.CreatedAt is { } d ? SiteTime.Format(d) : "") @l.CreatedBy</td>
+                <td class="row-actions">
+                    <button type="button" class="btn-sm" @onclick="() => AskApply(l)">Применить…</button>
+                    <a class="btn-sm ghost" href="/admin/layouts/download?key=@Uri.EscapeDataString(l.Key)">Скачать</a>
+                    @if (!l.IsBuiltIn)
+                    {
+                        <button type="button" class="btn-sm ghost" @onclick="() => StartRename(l)">Переименовать</button>
+                        <button type="button" class="btn-sm danger" @onclick="() => Delete(l)">Удалить</button>
+                    }
+                </td>
+            </tr>
+            @if (renaming is not null && renaming == l.Id)
+            {
+                <tr><td colspan="3">
+                    <div class="form-grid">
+                        <label>Название <input @bind="renameName" /></label>
+                        <label>Описание <input @bind="renameDescription" /></label>
+                    </div>
+                    <button type="button" class="btn-sm" @onclick="() => Rename(l.Id!.Value)">Сохранить</button>
+                    <button type="button" class="btn-sm ghost" @onclick="() => renaming = null">Отмена</button>
+                </td></tr>
+            }
+        }
+    </tbody>
+</table>
+
+@if (applying is not null)
+{
+    <div class="modal-back" @onclick="() => applying = null"></div>
+    <div class="modal small-modal" role="dialog">
+        <div class="modal-head"><strong>Применить «@applying.Name»</strong><button type="button" class="ghost" @onclick="() => applying = null">✕</button></div>
+        <div class="modal-body">
+            <label class="radio"><input type="radio" name="mode" checked="@(mode == ApplyMode.ThemeOnly)" @onchange="() => mode = ApplyMode.ThemeOnly" />
+                <span><strong>Только оформление</strong> — цвета, шрифты, скругления. Тексты и страницы не меняются.</span></label>
+            <label class="radio"><input type="radio" name="mode" checked="@(mode == ApplyMode.ThemeAndPages)" @onchange="() => mode = ApplyMode.ThemeAndPages" />
+                <span><strong>Оформление и страницы</strong> — страницы из вёрстки заменят одноимённые (по адресу). Контакты, меню и статьи останутся ваши.</span></label>
+            <label class="radio"><input type="radio" name="mode" checked="@(mode == ApplyMode.Everything)" @onchange="() => mode = ApplyMode.Everything" />
+                <span><strong>Всё</strong> — оформление, страницы, контакты и меню, статьи из вёрстки.</span></label>
+            <p class="hint">Изменения сразу видны посетителям. Текущий сайт будет сохранён автоматически — его можно вернуть отсюда же. Неопубликованные черновики заменяемых страниц пропадут.</p>
+            <div class="actions">
+                <button type="button" class="btn-primary" @onclick="Apply">Применить</button>
+                <button type="button" class="ghost" @onclick="() => applying = null">Отмена</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<LayoutRow> rows = [];
+    private string saveName = "", saveDescription = "";
+    private bool saveDrafts;
+    private LayoutRow? applying;
+    private ApplyMode mode = ApplyMode.ThemeOnly;
+    private int? renaming;
+    private string renameName = "", renameDescription = "";
+
+    protected override async Task LoadAsync() => rows = await Layouts.ListAsync();
+
+    private Task SaveCurrent() => Run(async () =>
+    {
+        if (string.IsNullOrWhiteSpace(saveName)) throw new ArgumentException("Укажите название вёрстки.");
+        var package = await Layouts.ExportAsync(saveName.Trim(), saveDescription.Trim(), useDrafts: saveDrafts);
+        await Layouts.SaveAsync(package, LayoutKind.Saved, UserName);
+        saveName = saveDescription = "";
+        await LoadAsync();
+    }, "Текущий сайт сохранён как вёрстка.");
+
+    private Task Upload(InputFileChangeEventArgs e) => Run(async () =>
+    {
+        const long max = 100L * 1024 * 1024;
+        if (e.File.Size > max) throw new ArgumentException("Файл больше 100 МБ.");
+        using var reader = new StreamReader(e.File.OpenReadStream(max));
+        var package = LayoutPackage.Parse(await reader.ReadToEndAsync());
+        if (string.IsNullOrWhiteSpace(package.Name)) package.Name = Path.GetFileNameWithoutExtension(e.File.Name);
+        await Layouts.SaveAsync(package, LayoutKind.Saved, UserName);
+        await LoadAsync();
+    }, "Вёрстка загружена — её можно применить из списка.");
+
+    private void AskApply(LayoutRow l)
+    {
+        applying = l;
+        mode = l.IsBuiltIn ? ApplyMode.ThemeOnly : ApplyMode.Everything;
+    }
+
+    private Task Apply() => Run(async () =>
+    {
+        var row = applying!;
+        applying = null;
+        var package = await Layouts.LoadAsync(row.Key);
+        await Layouts.ApplyAsync(package, mode, UserName);
+        await LoadAsync();
+    }, "Вёрстка применена. Прежний вариант сайта сохранён в списке как «До применения…».");
+
+    private void StartRename(LayoutRow l)
+    {
+        renaming = l.Id;
+        renameName = l.Name;
+        renameDescription = l.Description;
+    }
+
+    private Task Rename(int id) => Run(async () =>
+    {
+        await Layouts.RenameAsync(id, renameName, renameDescription);
+        renaming = null;
+        await LoadAsync();
+    }, "Сохранено.");
+
+    private Task Delete(LayoutRow l) => Run(async () => { await Layouts.DeleteAsync(l.Id!.Value); await LoadAsync(); }, $"Вёрстка «{l.Name}» удалена.");
+}

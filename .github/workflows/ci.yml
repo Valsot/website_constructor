@@ -1,0 +1,34 @@
+name: Проверка
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ConnectionStrings__Site: Host=localhost;Database=site_ci;Username=postgres;Password=postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build SiteConstructor.slnx -c Release --nologo
+      - name: Тесты
+        run: dotnet test SiteConstructor.slnx -c Release --no-build --nologo
+      - name: Модель БД совпадает с миграциями
+        run: |
+          dotnet tool install -g dotnet-ef --version 10.0.15
+          dotnet ef migrations has-pending-model-changes --project src/SiteConstructor.Web --no-build --configuration Release
+      - name: База с нуля и статическая копия
+        run: dotnet src/SiteConstructor.Web/bin/Release/net10.0/SiteConstructor.Web.dll export --out out
