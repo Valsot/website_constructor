@@ -1,5 +1,4 @@
-@inject MediaLibrary Media
-@inject IWebHostEnvironment Env
+@inject IMediaCatalog Media
 <div class="modal-back" @onclick="OnClose"></div>
 <div class="modal" role="dialog" aria-label="Выбор картинки">
     <div class="modal-head">
@@ -7,7 +6,7 @@
         <button type="button" class="ghost" @onclick="OnClose">✕</button>
     </div>
     <div class="modal-body">
-        <MediaUpload OnUploaded="Uploaded" />
+        <MediaUpload OnUploaded="url => OnPick.InvokeAsync(url)" />
         @if (items is null)
         {
             <p class="muted">Загрузка…</p>
@@ -18,9 +17,9 @@
             <div class="media-grid">
                 @foreach (var m in items)
                 {
-                    <button type="button" class="media-tile" @onclick="() => OnPick.InvokeAsync(MediaUrl(m.Id))" title="@m.FileName">
-                        <img src="@MediaUrl(m.Id)" alt="@m.Alt" loading="lazy" />
-                        <span>@m.FileName</span>
+                    <button type="button" class="media-tile" @onclick="() => OnPick.InvokeAsync(m.Url)" title="@m.Name">
+                        <img src="@SiteInfo.Asset(m.Url)" alt="@m.Alt" loading="lazy" />
+                        <span>@m.Name</span>
                     </button>
                 }
                 @if (items.Count == 0)
@@ -30,10 +29,10 @@
             </div>
             <h4>Встроенные картинки</h4>
             <div class="media-grid">
-                @foreach (var url in builtIn)
+                @foreach (var url in Media.BuiltInImages())
                 {
                     <button type="button" class="media-tile" @onclick="() => OnPick.InvokeAsync(url)">
-                        <img src="@url" alt="" loading="lazy" />
+                        <img src="@SiteInfo.Asset(url)" alt="" loading="lazy" />
                         <span>@System.IO.Path.GetFileName(url)</span>
                     </button>
                 }
@@ -46,21 +45,7 @@
     [Parameter] public EventCallback<string> OnPick { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
-    private List<MediaRow>? items;
-    private List<string> builtIn = [];
+    private List<MediaItem>? items;
 
-    public static string MediaUrl(int id) => $"/media/{id}";
-
-    protected override async Task OnInitializedAsync()
-    {
-        items = await Media.ListAsync();
-        var dir = Path.Combine(Env.WebRootPath, "img");
-        builtIn = Directory.Exists(dir)
-            ? Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories)
-                .Where(f => f.EndsWith(".svg") || f.EndsWith(".png") || f.EndsWith(".jpg") || f.EndsWith(".webp"))
-                .Select(f => "/img/" + Path.GetRelativePath(dir, f).Replace('\\', '/')).OrderBy(x => x).ToList()
-            : [];
-    }
-
-    private async Task Uploaded(int id) => await OnPick.InvokeAsync(MediaUrl(id));
+    protected override async Task OnInitializedAsync() => items = await Media.ListAsync();
 }

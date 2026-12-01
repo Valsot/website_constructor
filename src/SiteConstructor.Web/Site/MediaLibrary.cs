@@ -132,6 +132,31 @@ public sealed class MediaLibrary(IDbContextFactory<SiteDbContext> dbFactory, Tim
     }
 }
 
+/// <summary>Медиатека для форм редактора: картинки из БД и встроенные из wwwroot/img.</summary>
+public sealed class ServerMediaCatalog(MediaLibrary media, IWebHostEnvironment env) : IMediaCatalog
+{
+    public long MaxBytes => MediaLibrary.MaxBytes;
+
+    public async Task<List<MediaItem>> ListAsync() =>
+        (await media.ListAsync()).Select(m => new MediaItem($"/media/{m.Id}", m.FileName, m.Alt)).ToList();
+
+    public async Task<(string? Url, string? Error)> UploadAsync(string fileName, byte[] bytes)
+    {
+        var (id, error) = await media.SaveAsync(fileName, bytes);
+        return (id is null ? null : $"/media/{id}", error);
+    }
+
+    public IReadOnlyList<string> BuiltInImages()
+    {
+        var dir = Path.Combine(env.WebRootPath, "img");
+        return Directory.Exists(dir)
+            ? Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories)
+                .Where(f => f.EndsWith(".svg") || f.EndsWith(".png") || f.EndsWith(".jpg") || f.EndsWith(".webp"))
+                .Select(f => "/img/" + Path.GetRelativePath(dir, f).Replace('\\', '/')).OrderBy(x => x).ToList()
+            : [];
+    }
+}
+
 public static class MediaEndpoints
 {
     public static void MapMediaEndpoints(this WebApplication app)

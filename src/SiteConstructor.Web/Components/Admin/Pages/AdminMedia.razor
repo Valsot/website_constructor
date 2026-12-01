@@ -37,7 +37,7 @@
 
     protected override async Task LoadAsync() => rows = await Media.ListAsync();
 
-    private async Task Uploaded(int id) { await LoadAsync(); Message = "Загружено."; }
+    private async Task Uploaded(string url) { await LoadAsync(); Message = "Загружено."; }
 
     private Task SaveAlt(int id, string alt) => Run(() => Media.UpdateAltAsync(id, alt), "Описание сохранено.");
 

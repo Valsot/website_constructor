@@ -1,0 +1,23 @@
+@* Картинка из медиатеки (/media/{id}) или встроенная (/img/...). Пустая ссылка — ничего не выводится. *@
+@if (IsImage(Src))
+{
+    <img src="@SiteInfo.Asset(Src!)" alt="@Alt" class="@Class" loading="@(Eager ? "eager" : "lazy")" decoding="async" @attributes="Attributes" />
+}
+else if (Placeholder)
+{
+    <span class="img-placeholder @Class" aria-hidden="true"></span>
+}
+
+@code {
+    [Parameter] public string? Src { get; set; }
+    [Parameter] public string Alt { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public bool Eager { get; set; }
+    [Parameter] public bool Placeholder { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Attributes { get; set; }
+
+    /// <summary>Только свои картинки: медиатека, встроенные, а в демо — загруженные в браузер (data: растровых форматов).</summary>
+    public static bool IsImage(string? src) => !string.IsNullOrWhiteSpace(src) &&
+        (src.StartsWith("/media/") || src.StartsWith("/img/") ||
+         src.StartsWith("data:image/png;") || src.StartsWith("data:image/jpeg;") || src.StartsWith("data:image/webp;") || src.StartsWith("data:image/gif;"));
+}

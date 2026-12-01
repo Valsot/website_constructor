@@ -1,4 +1,4 @@
-@inject SiteStore Store
+@inject ISiteData Store
 @inject NavigationManager Nav
 
 @if (look is not null)
@@ -18,12 +18,12 @@
         <meta name="theme-color" content="@look.Theme.Primary" />
         @if (!string.IsNullOrEmpty(s.Logo))
         {
-            <link rel="icon" href="@s.Logo" />
+            <link rel="icon" href="@SiteInfo.Asset(s.Logo)" />
         }
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link rel="stylesheet" href="@fonts.GoogleFontsUrl" />
-        <link rel="stylesheet" href="/css/site.css?v=@App.Version" />
+        <link rel="stylesheet" href="@SiteInfo.Asset($"/css/site.css?v={SiteInfo.Version}")" />
         <style>@look.ThemeCss</style>
         @if (NoIndex)
         {
@@ -37,7 +37,7 @@
                 <a class="logo" href="/" aria-label="@s.SiteName — на главную">
                     @if (!string.IsNullOrEmpty(s.Logo))
                     {
-                        <img src="@s.Logo" alt="@s.SiteName" />
+                        <img src="@SiteInfo.Asset(s.Logo)" alt="@s.SiteName" />
                     }
                     @if (!string.IsNullOrEmpty(s.LogoText) || string.IsNullOrEmpty(s.Logo))
                     {
@@ -100,7 +100,7 @@
                         <a class="logo logo-sm" href="/" aria-label="На главную">
                             @if (!string.IsNullOrEmpty(s.Logo))
                             {
-                                <img src="@s.Logo" alt="" />
+                                <img src="@SiteInfo.Asset(s.Logo)" alt="" />
                             }
                             else
                             {

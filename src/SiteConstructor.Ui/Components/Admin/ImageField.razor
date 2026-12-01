@@ -1,7 +1,7 @@
 <div class="image-field">
     @if (!string.IsNullOrWhiteSpace(Value))
     {
-        <img src="@Value" alt="" class="thumb" />
+        <img src="@SiteInfo.Asset(Value)" alt="" class="thumb" />
     }
     else
     {

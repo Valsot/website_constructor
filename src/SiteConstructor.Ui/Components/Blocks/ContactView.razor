@@ -79,7 +79,6 @@
 @code {
     [Parameter] public ContactBlock Settings { get; set; } = new();
     [CascadingParameter] public SiteLook? Look { get; set; }
-    [CascadingParameter] public HttpContext? HttpContext { get; set; }
 
     private bool sent;
     private string? error;
@@ -87,9 +86,11 @@
 
     protected override void OnInitialized()
     {
-        var q = HttpContext?.Request.Query;
-        sent = q?["sent"].ToString() == "1";
-        error = q?["error"].ToString();
-        pagePath = HttpContext?.Request.Path.Value ?? "/";
+        // Результат обычной (без JavaScript) отправки формы: ?sent=1 или ?error=текст.
+        var uri = new Uri(Nav.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        sent = query["sent"] == "1";
+        error = query["error"];
+        pagePath = uri.AbsolutePath;
     }
 }

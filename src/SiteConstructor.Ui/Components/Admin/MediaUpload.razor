@@ -1,10 +1,10 @@
-@inject MediaLibrary Media
+@inject IMediaCatalog Media
 <div class="upload">
     <label class="upload-btn">
         <InputFile OnChange="Upload" accept="image/jpeg,image/png,image/webp,image/gif" multiple />
         <span>@(busy ? "Загружаю…" : "Загрузить с компьютера")</span>
     </label>
-    <span class="hint">JPEG, PNG, WebP или GIF до @(MediaLibrary.MaxBytes / 1024 / 1024) МБ</span>
+    <span class="hint">JPEG, PNG, WebP или GIF до @(Media.MaxBytes / 1024 / 1024) МБ</span>
     @if (error is not null)
     {
         <p class="warn">@error</p>
@@ -12,7 +12,7 @@
 </div>
 
 @code {
-    [Parameter] public EventCallback<int> OnUploaded { get; set; }
+    [Parameter] public EventCallback<string> OnUploaded { get; set; }
     private bool busy;
     private string? error;
 
@@ -24,16 +24,16 @@
         {
             foreach (var file in e.GetMultipleFiles(20))
             {
-                if (file.Size > MediaLibrary.MaxBytes)
+                if (file.Size > Media.MaxBytes)
                 {
-                    error = $"«{file.Name}» больше {MediaLibrary.MaxBytes / 1024 / 1024} МБ.";
+                    error = $"«{file.Name}» больше {Media.MaxBytes / 1024 / 1024} МБ.";
                     continue;
                 }
                 using var ms = new MemoryStream();
-                await file.OpenReadStream(MediaLibrary.MaxBytes).CopyToAsync(ms);
-                var (id, err) = await Media.SaveAsync(file.Name, ms.ToArray());
+                await file.OpenReadStream(Media.MaxBytes).CopyToAsync(ms);
+                var (url, err) = await Media.UploadAsync(file.Name, ms.ToArray());
                 if (err is not null) error = $"«{file.Name}»: {err}";
-                else await OnUploaded.InvokeAsync(id!.Value);
+                else await OnUploaded.InvokeAsync(url!);
             }
         }
         finally

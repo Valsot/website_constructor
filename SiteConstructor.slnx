@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/SiteConstructor.Ui/SiteConstructor.Ui.csproj" />
     <Project Path="src/SiteConstructor.Web/SiteConstructor.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">

@@ -28,9 +28,6 @@ public sealed partial class PageService(IDbContextFactory<SiteDbContext> dbFacto
     [GeneratedRegex("^/([a-z0-9-]+(/[a-z0-9-]+)*)?$")]
     private static partial Regex PathPattern();
 
-    [GeneratedRegex("[^a-z0-9-]")]
-    private static partial Regex AnchorJunk();
-
     public static string? ValidatePath(string path)
     {
         if (path.Length > 200 || !PathPattern().IsMatch(path))
@@ -40,11 +37,7 @@ public sealed partial class PageService(IDbContextFactory<SiteDbContext> dbFacto
         return null;
     }
 
-    public static string NormalizeAnchor(string? anchor)
-    {
-        var a = AnchorJunk().Replace((anchor ?? "").Trim().TrimStart('#').ToLowerInvariant(), "");
-        return a.Length > 50 ? a[..50] : a;
-    }
+    public static string NormalizeAnchor(string? anchor) => Anchors.Normalize(anchor);
 
     public async Task<List<PageRow>> ListAsync()
     {

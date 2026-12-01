@@ -5,17 +5,8 @@ using SiteConstructor.Web.Data;
 
 namespace SiteConstructor.Web.Site;
 
-public sealed record RenderBlock(int Id, BlockType Type, object Settings, string Style, string Anchor, bool IsVisible);
-
-public sealed record RenderPage(int PageId, int VersionId, string Path, string Title, string Description, PageOptions Options, IReadOnlyList<RenderBlock> Blocks);
-
-public sealed record SiteLook(SiteSettings Settings, ThemeSettings Theme, string ThemeCss);
-
-public sealed record ArticleView(int Id, string Slug, string Title, string Excerpt, string Lead, string Body, string CoverImage,
-    DateOnly PublishedOn, int ReadMinutes, string SeoDescription);
-
 /// <summary>Чтение опубликованного содержимого для сайта (с кэшем).</summary>
-public sealed class SiteStore(IDbContextFactory<SiteDbContext> dbFactory, SiteCache cache)
+public sealed class SiteStore(IDbContextFactory<SiteDbContext> dbFactory, SiteCache cache) : ISiteData
 {
     public Task<SiteLook> GetLookAsync() => cache.GetAsync("look", async () =>
     {
@@ -23,7 +14,7 @@ public sealed class SiteStore(IDbContextFactory<SiteDbContext> dbFactory, SiteCa
         var row = await db.Settings.AsNoTracking().FirstOrDefaultAsync();
         var settings = ReadJson<SiteSettings>(row?.SettingsJson);
         var theme = ReadJson<ThemeSettings>(row?.ThemeJson);
-        return new SiteLook(settings, theme, Theme.ToCss(theme));
+        return SiteLook.Of(settings, theme);
     });
 
     public static T ReadJson<T>(string? json) where T : new()

@@ -36,7 +36,7 @@
 @code {
     [CascadingParameter] private HttpContext? HttpContext { get; set; }
 
-    public static readonly string Version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "1";
+    public static string Version => SiteInfo.Version;
 
     /// <summary>Админка (интерактивная, со скриптом Blazor). Предпросмотр страниц — как обычный сайт.</summary>
     private bool IsAdmin => HttpContext?.Request.Path is { } p && (p.StartsWithSegments("/admin") && !p.StartsWithSegments("/admin/preview") || p.StartsWithSegments(DbConnectionStore.SetupPath));
