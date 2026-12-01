@@ -378,6 +378,7 @@ internal static class DemoContent
     {
         var settings = Settings();
         settings.Menu = [new("Преимущества", "/#features"), new("Как работаем", "/#process"), new("Вопросы", "/#faq"), new("Контакты", "/#contact")];
+        settings.FooterMenu = [new("Преимущества", "/#features"), new("Как работаем", "/#process"), new("Контакты", "/#contact"), new("Политика", "/privacy")];
         var home = new PackagePage
         {
             Path = "/", Title = "Аудит отчётности — ВЕКТОР АУДИТ",

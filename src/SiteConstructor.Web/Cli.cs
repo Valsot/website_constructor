@@ -147,7 +147,10 @@ public static partial class Cli
                 foreach (Match m in CssUrl().Matches(text)) assets.Add(m.Groups["url"].Value);
             }
             var pageSet = pages.ToHashSet();
-            var queue = new Queue<string>(assets.Where(a => !pageSet.Contains(a) && a != "/" && !a.StartsWith("/admin") && !a.StartsWith("/api")));
+            // Скачиваем только файлы: /media/{id} и пути с расширением (css, js, svg…). Ссылки на страницы, которых нет в этой
+            // вёрстке, остаются ссылками.
+            static bool IsFile(string url) => url.StartsWith("/media/") || Path.HasExtension(url.Split('?')[0]);
+            var queue = new Queue<string>(assets.Where(a => !pageSet.Contains(a) && IsFile(a) && !a.StartsWith("/admin") && !a.StartsWith("/api")));
             var done = new HashSet<string>();
             while (queue.TryDequeue(out var asset))
             {
